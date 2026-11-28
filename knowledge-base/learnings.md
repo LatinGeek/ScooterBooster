@@ -1,4 +1,4 @@
-﻿# Alan's Learning Log
+# Alan's Learning Log
 
 > This is Alan's long-term memory. Every session should review this file at the start and append new learnings at the end.
 > Format: date â†’ topic â†’ concise takeaway.
@@ -323,3 +323,17 @@
 
 - **A stale `.next` cache can make existing App Router API routes 404 in `next dev`:** after branch/worktree switches, `POST /api/auth/session` and the other `api/auth/*` handlers resolved to the app 404 page even though `app-paths-manifest.json` listed them. Deleting `.next` and restarting `next dev` restored the routes.
   - Affected files: n/a (build cache only)
+
+## 2026-11-28
+
+- **`scripts/seed.ts` deletes scooter models it cannot find a product image for:** `seedModels` resolves `imageURL` against `public/assets/scooter-model-images` and, when nothing matches, logs "Skipping … (no associated image found)" and actually deletes that model document. Catalog-only models therefore must NOT be added to the seed array without an image asset — otherwise the next `npm run seed` wipes them. `xiaomi-6-essential` is currently in the seed array with `imageURL: null`, so re-seeding production would delete it.
+  - Affected files: `scripts/seed.ts`, `src/lib/xiaomi-essential-catalog.ts`, `src/lib/xiaomi-6-ultra-catalog.ts`
+
+- **Image-less Xiaomi models are enabled through catalog modules plus `scripts/enable-xiaomi-speed-limit.ts`, not through the seed:** the script now takes any catalog-backed model (Essential, 6 Ultra) and creates it when the document is missing, copying `compatibleServices: ["speed-limit"]`, `bookingFeeAmount` and the technician's speed-limit price from `xiaomi-6-standard`. Preview first (no flag), then `--apply`; it writes a backup under `tmp/xiaomi-speed-limit-backups/` and re-reads every doc to verify.
+  - Affected files: `scripts/enable-xiaomi-speed-limit.ts`, `src/lib/xiaomi-6-ultra-catalog.ts`
+
+- **Xiaomi Scooter 6 Ultra official specs** (`https://www.mi.com/be-nl/product/xiaomi-electric-scooter-6-ultra/specs/`): 25 km/h, 75 km max range, 12.5 Ah / 585 Wh battery, 500W rated motor (1200W peak), 33.7 kg. It is the top of the 6 series (6, 6 Lite, 6 Pro, 6 Max, 6 Ultra) and only speed-limit is enabled for it so far.
+  - Affected files: `src/lib/xiaomi-6-ultra-catalog.ts`, `knowledge-base/scooters/brands-and-models.md`
+
+- **Booking deep links use different query keys than the wizard reads:** the model, service and technician pages link to `/booking?serviceId=…&modelId=…&technicianId=…`, but `booking-wizard.tsx` reads `step`, `service`, `model`, `technician`, `date`, `notes`. Those CTAs therefore land on step 1 with nothing preselected (users can still pick manually). Not fixed yet — change both sides together if you touch it.
+  - Affected files: `src/app/(main)/scooters/[id]/page.tsx`, `src/app/(main)/services/page.tsx`, `src/app/(main)/technicians/[id]/page.tsx`, `src/app/(main)/booking/new/booking-wizard.tsx`

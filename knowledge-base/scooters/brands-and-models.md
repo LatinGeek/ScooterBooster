@@ -13,6 +13,7 @@ One of the most popular scooter brands in Uruguay due to availability and afford
 | Mi Electric Scooter 3       | 25 km/h   | 30 km | 275 Wh  | 300W  | 13.2 kg |
 | Mi Electric Scooter 4 Pro   | 25 km/h   | 55 km | 474 Wh  | 350W  | 16.5 kg |
 | Mi Electric Scooter 4 Ultra | 25 km/h   | 70 km | 561 Wh  | 500W  | 24 kg   |
+| Xiaomi Scooter 6 Ultra      | 25 km/h   | 75 km | 585 Wh  | 500W  | 33.7 kg |
 
 ### 2. Segway-Ninebot
 

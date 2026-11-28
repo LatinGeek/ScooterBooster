@@ -1,6 +1,7 @@
-/** Copy the Xiaomi 6 base's speed-limit pricing to existing Xiaomi models.
+/** Copy the Xiaomi 6 base's speed-limit pricing to Xiaomi models.
  * Preview: npx tsx scripts/enable-xiaomi-speed-limit.ts xiaomi-6-lite
  * Apply: add --apply. Only explicitly named models are updated.
+ * Targets missing from Firestore are created only when they exist in the catalog below.
  */
 import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -9,6 +10,7 @@ import { config } from "dotenv"
 import { cert, initializeApp } from "firebase-admin/app"
 import { FieldValue, getFirestore } from "firebase-admin/firestore"
 import { XIAOMI_ESSENTIAL } from "@/lib/xiaomi-essential-catalog"
+import { XIAOMI_6_ULTRA } from "@/lib/xiaomi-6-ultra-catalog"
 
 config({ path: ".env.local", quiet: true })
 initializeApp({
@@ -21,12 +23,17 @@ initializeApp({
 const db = getFirestore()
 const sourceId = "xiaomi-6-standard"
 const serviceId = "speed-limit"
+const catalogModels = [XIAOMI_ESSENTIAL, XIAOMI_6_ULTRA]
+type CatalogModel = (typeof catalogModels)[number]
+const creatableModels = new Map<string, CatalogModel>(
+  catalogModels.map((model) => [model.id, model] as const)
+)
 
 async function main() {
   const apply = process.argv.includes("--apply")
   const targetIds = [...new Set(process.argv.slice(2).filter((arg) => arg !== "--apply"))]
   if (!targetIds.length || targetIds.some((id) => !id.startsWith("xiaomi-") || id === sourceId)) {
-    throw new Error("Specify existing Xiaomi model IDs other than the source model")
+    throw new Error("Specify Xiaomi model IDs (existing or catalog-backed) other than the source")
   }
   const [source, targets, technicians, service] = await Promise.all([
     db.collection("scooterModels").doc(sourceId).get(),
@@ -44,7 +51,16 @@ async function main() {
     throw new Error("Source model must have active speed-limit service and explicit booking fee")
   }
   for (const target of targets) {
-    if (!target.exists && target.id === XIAOMI_ESSENTIAL.id) continue
+    if (!target.exists && creatableModels.has(target.id)) {
+      const catalogModel = creatableModels.get(target.id)!
+      if (
+        !catalogModel.compatibleServices.includes(serviceId) ||
+        catalogModel.brandId !== "brand-xiaomi"
+      ) {
+        throw new Error(`Catalog model is not speed-limit compatible: ${target.id}`)
+      }
+      continue
+    }
     if (!target.exists || target.data()?.brandId !== "brand-xiaomi" || !target.data()?.isActive) {
       throw new Error(`Missing or inactive Xiaomi model: ${target.id}`)
     }
@@ -68,7 +84,8 @@ async function main() {
         mode: apply ? "apply" : "preview",
         models: targets.map((doc) => ({
           id: doc.id,
-          name: doc.data()?.name ?? XIAOMI_ESSENTIAL.name,
+          action: doc.exists ? "update" : "create",
+          name: doc.data()?.name ?? creatableModels.get(doc.id)?.name ?? doc.id,
         })),
         bookingFeeAmount: sourceData.bookingFeeAmount,
         technicians: matchingTechnicians.map((doc) => ({
@@ -117,7 +134,9 @@ async function main() {
     const updatedAt = new Date().toISOString()
     for (const target of targets) {
       if (!target.exists) {
-        const { id, ...model } = XIAOMI_ESSENTIAL
+        const catalogModel = creatableModels.get(target.id)
+        if (!catalogModel) throw new Error(`Unexpected new model: ${target.id}`)
+        const { id, ...model } = catalogModel
         if (target.id !== id) throw new Error("Unexpected new model")
         transaction.create(target.ref, {
           ...model,
