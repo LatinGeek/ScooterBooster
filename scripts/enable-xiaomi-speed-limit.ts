@@ -2,6 +2,8 @@
  * Preview: npx tsx scripts/enable-xiaomi-speed-limit.ts xiaomi-6-lite
  * Apply: add --apply. Only explicitly named models are updated.
  * Targets missing from Firestore are created only when they exist in the catalog below.
+ * Production caches technician lists (tag "technicians", 5 min): run
+ * `npx vercel cache invalidate --tag technicians` if the change must show up immediately.
  */
 import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"

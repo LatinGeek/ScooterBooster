@@ -108,7 +108,9 @@ export function getActiveTechnicians(opts: GetTechniciansOptions = {}): Promise<
   return nextCache(
     async () => _getActiveTechnicians(opts),
     [cacheKey],
-    { tags: ["technicians"], revalidate: 21600 },
+    // 5 min, same as brands/services: long enough to spare Firestore reads, short enough that a
+    // Firestore pricing edit or a new model price goes live without a manual cache purge.
+    { tags: ["technicians"], revalidate: 300 },
   )()
 }
 
