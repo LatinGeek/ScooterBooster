@@ -1,7 +1,7 @@
 /**
  * Firmware Patcher — shared types (server-safe, serializable, no runtime imports).
  *
- * Upstream reference: scooterteam/bw-patcher v1.1.6 @ 95a8f339787a1fb6486554d61b573b8e2b688c53
+ * Upstream reference: scooterteam/bw-patcher v1.1.7 @ 3ce1cec53898b91821744910f0e62971e4615a7e
  * (see PROVENANCE.md). Keep this file free of engine code so UI/API layers can import the
  * types without pulling the patch engine into a client bundle.
  */
@@ -12,16 +12,16 @@
 
 export const UPSTREAM_PIN = {
   repository: "https://github.com/scooterteam/bw-patcher",
-  version: "1.1.6",
-  commit: "95a8f339787a1fb6486554d61b573b8e2b688c53",
-  date: "2026-09-28",
+  version: "1.1.7",
+  commit: "3ce1cec53898b91821744910f0e62971e4615a7e",
+  date: "2026-11-27",
 } as const
 
 // ---------------------------------------------------------------------------
 // Models
 // ---------------------------------------------------------------------------
 
-/** The 11 model modules exposed by bwpatcher/modules at the pinned commit. */
+/** The 12 model modules exposed by bwpatcher/modules at the pinned commit. */
 export const PATCHABLE_MODELS = [
   "mi4",
   "mi4lite",
@@ -33,6 +33,7 @@ export const PATCHABLE_MODELS = [
   "mi5plus",
   "mi6",
   "mi6lite",
+  "mi6ultra",
   "ultra4",
 ] as const
 export type PatchableModel = (typeof PATCHABLE_MODELS)[number]
@@ -62,7 +63,7 @@ export function isLeqiModel(model: PatchableModel): boolean {
 // ---------------------------------------------------------------------------
 
 export type DetectionFamily = "unknown" | "leqi" | "brightway"
-export type DetectionContainer = "unknown" | "eu1" | "type2_map" | "packaged" | "raw"
+export type DetectionContainer = "unknown" | "eu1" | "type2_map" | "packaged" | "raw" | "fulldump"
 
 export interface DetectionHit {
   model: string
@@ -102,7 +103,25 @@ export interface RawDumpHeader {
   markers: string[]
 }
 
-export type DetectionHeader = LeqiHeader | Type2MapHeader | PackagedHeader | RawDumpHeader
+/** One `FULLDUMP_IDS` stamp found anywhere in the image (upstream `parse_fulldump_ids`). */
+export interface FulldumpMarker {
+  model: string
+  /** Upper-case Python `hex()` of the stamp offset, e.g. "0xBF44". */
+  offset: string
+  id: string
+}
+
+export interface FulldumpHeader {
+  type: "fulldump_id"
+  markers: FulldumpMarker[]
+}
+
+export type DetectionHeader =
+  | LeqiHeader
+  | Type2MapHeader
+  | PackagedHeader
+  | RawDumpHeader
+  | FulldumpHeader
 
 /** 1:1 with upstream `Detection.to_dict()` minus the (path) field. */
 export interface Detection {
@@ -133,8 +152,22 @@ export interface FirmwareDetection extends Detection {
 // Capabilities
 // ---------------------------------------------------------------------------
 
-/** User-selectable patch codes in CANONICAL order (SPEC §4.3). chk/img are server-managed. */
-export const PATCH_CODES = ["sls", "sld", "slp", "dms", "fdv", "cce", "mss", "mss0exp"] as const
+/**
+ * User-selectable patch codes in CANONICAL order (SPEC §4.3). chk/img are server-managed.
+ * `rsob` (upstream v1.1.7) ships only for `mi6ultra`; it is appended last so the 1.1.6
+ * ordering of the other codes is unchanged.
+ */
+export const PATCH_CODES = [
+  "sls",
+  "sld",
+  "slp",
+  "dms",
+  "fdv",
+  "cce",
+  "mss",
+  "mss0exp",
+  "rsob",
+] as const
 export type PatchCode = (typeof PATCH_CODES)[number]
 
 /** Patches the server appends itself; never accepted from a client. */

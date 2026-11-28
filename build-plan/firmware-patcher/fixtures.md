@@ -1,5 +1,7 @@
 # Firmware Patcher — fixture corpus & provenance manifest (W0 draft)
 
+> **Pin update (2026-11-28):** the upstream pin moved to bw-patcher **v1.1.7** (`3ce1cec53898b91821744910f0e62971e4615a7e`). This document is the original W0 record produced against v1.1.6 and is intentionally not rewritten; see `build-plan/firmware-patcher/reports/upstream-1.1.7.md` for the delta.
+
 > **Run:** FP-PLAN (W0) · **Date:** 2026-11-07 · **Upstream pin:** bw-patcher v1.1.6 `95a8f339787a1fb6486554d61b573b8e2b688c53`
 > **Consumers:** W1 (detection vectors), W2 (parity + MSS0 golden), W5/W7 (verification).
 > **Rule (SPEC G5/G6/§11):** real firmware stays **outside the repo**. Only hashes, sizes, offsets and derived expectations are committed. A test that needs a real file must **skip with a visible `SKIPPED (no fixture)` status — never pass vacuously.**

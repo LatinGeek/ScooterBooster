@@ -337,3 +337,18 @@
 
 - **Booking deep links use different query keys than the wizard reads:** the model, service and technician pages link to `/booking?serviceId=…&modelId=…&technicianId=…`, but `booking-wizard.tsx` reads `step`, `service`, `model`, `technician`, `date`, `notes`. Those CTAs therefore land on step 1 with nothing preselected (users can still pick manually). Not fixed yet — change both sides together if you touch it.
   - Affected files: `src/app/(main)/scooters/[id]/page.tsx`, `src/app/(main)/services/page.tsx`, `src/app/(main)/technicians/[id]/page.tsx`, `src/app/(main)/booking/new/booking-wizard.tsx`
+
+- **bw-patcher pin moved 1.1.6 → 1.1.7 (`95a8f33` → `3ce1cec`):** adds the `mi6ultra` patcher (LKS32, full-dump only, live App B `0x2800..0xF000`, never the staging mirror at `0xF004+`), the `rsob` patch code (`remove_soft_overspeed_brake`) and detection by fulldump body stamp (`FULLDUMP_IDS`: `LKS071BT0006`). Re-run `gen_capabilities.py` + the parity harness whenever this pin moves; details in `build-plan/firmware-patcher/reports/upstream-1.1.7.md`.
+  - Affected files: `src/lib/firmware-patcher/{types,detect,capabilities}.ts`, `engine/models/mi6ultra.ts`, `scripts/firmware-parity/gen_capabilities.py`
+
+- **`mi6ultra` stays unshipped until a real dump exists (SPEC G5):** the port has synthetic parity against the Python oracle, but `verification: "synthetic-only"` keeps `isModelShipped()` false, so `/detect` answers `supported: false`. Enabling it is a 3-step flip: add the dump to `fixture-manifest.json`, regenerate `capabilities.ts`, re-run the parity harness.
+  - Affected files: `scripts/firmware-parity/fixture-manifest.json`, `src/lib/firmware-patcher/capabilities.ts`
+
+- **keystone encodes two-operand `adds Rd, #imm` with the T2 form, not T1:** for every `imm` in `0..255` (including 0–7) it emits `0x3000 | Rd<<8 | imm8`; above 255 or with a high register it switches to a wide form. The first-party Thumb encoder must copy T2 exactly and reject the wide forms, or parity breaks on the `mi6ultra` `movs`+`adds` stub.
+  - Affected files: `src/lib/firmware-patcher/assembler/thumb.ts`, `assembler/__fixtures__/keystone-goldens-1.1.7.json`
+
+- **A corrupt `.next/dev/types/routes.d.ts` breaks `tsc --noEmit` (and `next build`) with bogus TS1005/TS1002 errors:** the generated file can end up with a duplicated route fragment after a killed dev server. Delete `.next/dev/types` (it is regenerated) instead of chasing errors in `src/`.
+  - Affected files: n/a (build cache only)
+
+- **PowerShell 5.1 `Get-Content -Raw` + `Set-Content` corrupts UTF-8 source files:** the file is decoded as ANSI and re-encoded, so `—`, `·`, accents and box-drawing characters become mojibake (`â€”`) across the whole file. On this machine use the editor tools, or read/write with explicit UTF-8 (`[System.IO.File]::WriteAllText($p, $t, (New-Object System.Text.UTF8Encoding($false)))`).
+  - Affected files: n/a (tooling gotcha; hit `build-plan/firmware-patcher/SPEC.md` once, restored from git)

@@ -64,6 +64,12 @@ export const PATCH_COPY: Record<PatchCode, PatchCopy> = {
     description: "Habilita el control de crucero.",
     group: "other",
   },
+  rsob: {
+    label: "Sin freno suave por exceso de velocidad",
+    description:
+      "Quita el frenado automático suave que aparece al superar el límite en bajadas. No desactiva el KERS normal ni el tope del acelerador. Solo Mi 6 Ultra.",
+    group: "other",
+  },
 }
 
 export const PATCH_GROUPS: Array<{ id: PatchCopy["group"]; title: string }> = [
@@ -90,10 +96,13 @@ export function formatDefault(capability: PatchCapability): string {
   return String(value)
 }
 
-export function createInitialPatchFormState(patches: PatchCapability[]): PatchFormState {
+export function createInitialPatchFormState(
+  patches: PatchCapability[],
+  options: { fullDump?: boolean } = {}
+): PatchFormState {
   const values: PatchFormState["values"] = {}
   for (const patch of patches) values[patch.code] = formatDefault(patch)
-  return { enabled: {}, values, fullDump: false, acknowledged: false }
+  return { enabled: {}, values, fullDump: options.fullDump === true, acknowledged: false }
 }
 
 /** Patches the UI may render: not unsupported, MSS0 only on mi6/mi6lite, canonical order. */

@@ -1,5 +1,7 @@
 import { NotFoundError } from "@/lib/errors"
 
+import { UPSTREAM_PIN } from "@/lib/firmware-patcher/types"
+
 /** Hard limits (SPEC FP-003 / FP-011). */
 export const FIRMWARE_LIMITS = {
   maxInputBytes: 4 * 1024 * 1024,
@@ -14,10 +16,11 @@ export const FIRMWARE_LIMITS = {
   maxConcurrentPatches: 4,
 } as const
 
+/** Single source of truth lives in types.ts so the pin cannot drift between layers. */
 export const FIRMWARE_UPSTREAM_PIN = {
-  repository: "https://github.com/scooterteam/bw-patcher",
-  version: "1.1.6",
-  commit: "95a8f339787a1fb6486554d61b573b8e2b688c53",
+  repository: UPSTREAM_PIN.repository,
+  version: UPSTREAM_PIN.version,
+  commit: UPSTREAM_PIN.commit,
 } as const
 
 /** Both flags must be exactly "true" (SPEC G4 / FP-002). Evaluated per request, never cached. */

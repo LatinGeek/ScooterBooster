@@ -42,7 +42,7 @@ const MI4_PATCHES: PatchCapability[] = [
 
 const CAPABILITIES: FirmwarePatcherCapabilities = {
   enabled: true,
-  upstream: { version: "1.1.6", commit: "95a8f339787a1fb6486554d61b573b8e2b688c53" },
+  upstream: { version: "1.1.7", commit: "3ce1cec53898b91821744910f0e62971e4615a7e" },
   limits: { maxInputBytes: 4 * 1024 * 1024, maxOutputBytes: 8 * 1024 * 1024, maxPatches: 8 },
   models: [],
 }
@@ -183,7 +183,7 @@ describe("FirmwarePatcherPanel", () => {
     await renderReady("technician")
     expect(screen.getByTestId("firmware-role-badge").textContent).toBe("Técnico")
     expect(screen.getByRole("heading", { level: 1, name: "Parcheador de firmware" })).toBeTruthy()
-    expect(screen.getByTestId("firmware-limitations").textContent).toMatch(/1\.1\.6/)
+    expect(screen.getByTestId("firmware-limitations").textContent).toMatch(/1\.1\.7/)
     const input = screen.getByLabelText("Archivo de firmware (.bin)") as HTMLInputElement
     expect(input.tabIndex).not.toBe(-1)
     expect(input.accept).toContain(".bin")
@@ -315,6 +315,37 @@ describe("FirmwarePatcherPanel", () => {
     await screen.findByTestId("firmware-result-card")
     expect(lastPatchForm().get("fullDump")).toBe("true")
     expect(screen.getByText("Volcado completo")).toBeTruthy()
+  })
+
+  it("pre-checks full dump for a fulldump container and offers RSOB (bw-patcher 1.1.7)", async () => {
+    const response = detection("mi6ultra", "Xiaomi Electric Scooter 6 Ultra", [
+      speed("sls", 25),
+      { code: "mss", status: "supported", kind: "number", min: 1, max: 9, step: 0.1, default: 5 },
+      { code: "rsob", status: "supported", kind: "boolean", default: false },
+    ])
+    response.detection.container = "fulldump"
+    installApi({ detect: () => envelope(response), patch: () => patchedResponse() })
+    await renderReady()
+    await uploadAndAnalyze()
+
+    const toggle = screen.getByRole("switch", { name: /Volcado completo/ }) as HTMLInputElement
+    expect(toggle.checked).toBe(true)
+    expect(screen.getByTestId("firmware-full-dump-warning")).toBeTruthy()
+    // mi6ultra has no Drive control upstream; RSOB is only offered there.
+    expect(screen.queryByRole("checkbox", { name: /modo Drive/ })).toBeNull()
+    const rsob = screen.getByRole("checkbox", { name: /Sin freno suave/ }) as HTMLInputElement
+    expect(rsob.checked).toBe(false)
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Límite de velocidad en modo Sport/ }))
+    fireEvent.click(rsob)
+    fireEvent.click(screen.getByRole("button", { name: /Aplicar parches/ }))
+    await screen.findByTestId("firmware-result-card")
+    const form = lastPatchForm()
+    expect(form.get("fullDump")).toBe("true")
+    expect(JSON.parse(String(form.get("selection")))).toEqual([
+      { code: "sls", value: 25 },
+      { code: "rsob", value: true },
+    ])
   })
 
   it("MSS0 checkbox locks the MSS control, explains why and omits mss from the request", async () => {

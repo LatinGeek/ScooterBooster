@@ -4,7 +4,17 @@ import { FIRMWARE_LIMITS } from "./config"
 import { FirmwareRejection, invalidSelection } from "./errors"
 
 /** User-selectable codes, in canonical application order (SPEC section 4.3). */
-export const USER_PATCH_ORDER = ["sls", "sld", "slp", "dms", "fdv", "cce", "mss", "mss0exp"] as const
+export const USER_PATCH_ORDER = [
+  "sls",
+  "sld",
+  "slp",
+  "dms",
+  "fdv",
+  "cce",
+  "mss",
+  "mss0exp",
+  "rsob",
+] as const
 export type UserPatchCode = (typeof USER_PATCH_ORDER)[number]
 
 /** Server-managed; never accepted from the client. */
@@ -22,6 +32,7 @@ const PATCH_LABELS: Record<UserPatchCode, string> = {
   cce: "control de crucero",
   mss: "velocidad de arranque del motor",
   mss0exp: "arranque MSS0 experimental",
+  rsob: "freno suave por exceso de velocidad",
 }
 
 const MAX_SELECTION_JSON_BYTES = 4096

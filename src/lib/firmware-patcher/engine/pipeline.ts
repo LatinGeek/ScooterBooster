@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Public engine entry point: `applyFirmwarePatches`.
  *
  * Canonical order (SPEC Â§4.3): sls, sld, slp, dms, fdv, cce, mss, mss0exp, chk, img.
@@ -154,6 +154,7 @@ const METHODS: Readonly<
   fdv: (patcher, value) => patcher.fakeDrvVersion(value as string),
   cce: (patcher) => patcher.cruiseControlEnable(),
   mss: (patcher, value) => patcher.motorStartSpeed(value as number),
+  rsob: (patcher) => patcher.removeSoftOverspeedBrake(),
   chk: (patcher) => patcher.fixChecksum(0),
   img: (patcher) => patcher.createFullImage(),
 }

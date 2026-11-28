@@ -15,6 +15,7 @@ import { Mi5plusPatcher } from "./models/mi5plus"
 import { Mi5proPatcher } from "./models/mi5pro"
 import { Mi6Patcher } from "./models/mi6"
 import { Mi6litePatcher } from "./models/mi6lite"
+import { Mi6ultraPatcher } from "./models/mi6ultra"
 import { Ultra4Patcher } from "./models/ultra4"
 
 export type PatcherConstructor = new (data: Uint8Array) => CorePatcher
@@ -30,6 +31,7 @@ export const MODEL_PATCHERS: Readonly<Record<PatchableModel, PatcherConstructor>
   mi5plus: Mi5plusPatcher,
   mi6: Mi6Patcher,
   mi6lite: Mi6litePatcher,
+  mi6ultra: Mi6ultraPatcher,
   ultra4: Ultra4Patcher,
 }
 

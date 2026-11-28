@@ -8,7 +8,7 @@ Herramienta **interna** para técnicos y administradores de ScooterBooster. Reci
 
 | Hace                                                                  | No hace                                                                  |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Detecta el modelo desde el encabezado del firmware (sin override).    | **No flashea** ni se conecta al scooter (sin BLE, USB, serial, OTA).      |
+| Detecta el modelo desde el encabezado OTA o desde el sello de volcado completo (sin override). | **No flashea** ni se conecta al scooter (sin BLE, USB, serial, OTA).      |
 | Muestra solo los parches válidos para el modelo y sus rangos seguros. | No guarda firmware en disco, Firestore, Storage, logs ni terceros.        |
 | Aplica los parches en memoria, todo o nada, y recalcula checksums.    | No firma ni valida el firmware: la salida es una imagen **no oficial**.   |
 | Registra una auditoría con hashes y tamaños (nunca bytes).            | No hace llamadas de red salientes.                                       |
@@ -37,7 +37,8 @@ La herramienta es interna y **no** hay aviso legal ni aceptación bloqueante. Se
 ## 4. Licencia y atribución
 
 - Basada en **bw-patcher** de ScooterTeam: <https://github.com/scooterteam/bw-patcher>.
-- Versión de referencia: **1.1.6**, commit **`95a8f339787a1fb6486554d61b573b8e2b688c53`** (2026-09-28).
+- Versión de referencia: **1.1.7**, commit **`3ce1cec53898b91821744910f0e62971e4615a7e`** (2026-11-27).
+  - 1.1.7 agrega el parcheo del **Mi 6 Ultra** (`mi6ultra`), el parche **RSOB** y la detección por **volcado completo**. El pin anterior era 1.1.6 (`95a8f33…`); ver `build-plan/firmware-patcher/reports/upstream-1.1.7.md`.
 - **G0 (2026-11-07):** el propietario del producto confirmó que el equipo está autorizado a usar `bw-patcher`. La atribución, el pin de versión y el aviso de licencia deben conservarse; ver también `src/lib/firmware-patcher/PROVENANCE.md`.
 - `mss0exp` es un parche **propio de ScooterBooster** (no existe upstream): experimento «MSS0 coherent latch» para `mi6` y `mi6lite`.
 
@@ -45,18 +46,21 @@ La herramienta es interna y **no** hay aviso legal ni aceptación bloqueante. Se
 
 > **Fuente de verdad:** `src/lib/firmware-patcher/capabilities.ts` (generado desde las clases upstream fijadas). La tabla siguiente es una **referencia** tomada de la especificación v1.0 §4.2 hasta que se revise la matriz generada; si difieren, manda el archivo generado y esta tabla debe corregirse.
 
-Modelos parcheables: `mi4`, `mi4lite`, `mi4pro2nd`, `mi5`, `mi5max`, `mi5pro`, `mi5elite`, `mi5plus`, `mi6`, `mi6lite`, `ultra4`.
+Modelos parcheables: `mi4`, `mi4lite`, `mi4pro2nd`, `mi5`, `mi5max`, `mi5pro`, `mi5elite`, `mi5plus`, `mi6`, `mi6lite`, `mi6ultra`, `ultra4`.
 La detección puede reconocer otras etiquetas (`3lite`, `6esstl`, `6pro_or_6max`, `mi4lite2`, `t2201`): **nunca** son parcheables.
+
+> **Regla de publicación (SPEC G5):** un modelo solo se habilita cuando su detección y todos sus parches se validaron con paridad byte a byte sobre un firmware real. Hoy cumplen `mi6` y `mi6lite`. `mi6ultra` está **porteado y detectado, pero no habilitado**: falta un volcado real como fixture (ver §11 y §14).
 
 | Código    | Parche                                         | Valor / rango                | Modelos                                                              |
 | --------- | ---------------------------------------------- | ---------------------------- | -------------------------------------------------------------------- |
-| `sls`     | Límite de velocidad Sport                      | 1.0–35.0, paso 0.1           | Todos                                                                |
-| `sld`     | Límite de velocidad Drive                      | 1.0–35.0, paso 0.1           | Todos                                                                |
+| `sls`     | Límite de velocidad Sport (en `mi6ultra`, el límite general del ESC) | 1.0–35.0, paso 0.1 | Todos                                                                |
+| `sld`     | Límite de velocidad Drive                      | 1.0–35.0, paso 0.1           | Todos salvo `mi6ultra`                                               |
 | `slp`     | Límite de velocidad Peatón                     | 1.0–35.0, paso 0.1           | `mi5elite`, `mi6`, `mi6lite`, `mi5plus`                               |
 | `dms`     | Velocidad máxima del tablero                   | 1.0–29.6, paso 0.1           | `mi4`, `ultra4`                                                      |
 | `mss`     | Velocidad de arranque del motor                | 1.0–9.0, paso 0.1            | Todos salvo `mi4`, `mi4lite`, `mi5plus`; **experimental** en `mi6`/`mi6lite` |
-| `fdv`     | Versión de firmware falsa                      | exactamente 4 dígitos        | Todos salvo `mi4pro2nd`, `mi5pro` y modelos Leqi                      |
-| `cce`     | Control de crucero                             | booleano                     | Todos salvo modelos Leqi                                             |
+| `fdv`     | Versión de firmware falsa                      | exactamente 4 dígitos        | Todos salvo `mi4pro2nd`, `mi5pro`, `mi6ultra` y modelos Leqi          |
+| `cce`     | Control de crucero                             | booleano                     | Todos salvo modelos Leqi y `mi6ultra`                                |
+| `rsob`    | Sin freno suave por exceso de velocidad (RSOB) | booleano, apagado por defecto | Solo `mi6ultra`                                                      |
 | `mss0exp` | MSS0 experimental (coherent latch) — **propio** | booleano, apagado por defecto | Solo `mi6` y `mi6lite`; **experimental**; reemplaza a `mss`          |
 | `chk`     | Corregir checksum                              | —                            | Automático (no seleccionable) salvo `fullDump`                       |
 | `img`     | Crear imagen completa                          | —                            | Automático (no seleccionable) en modelos Leqi                        |
@@ -64,19 +68,21 @@ La detección puede reconocer otras etiquetas (`3lite`, `6esstl`, `6pro_or_6max`
 Notas:
 
 - Modelos Leqi: `mi5elite`, `mi6`, `mi6lite`, `mi5plus`. En `mi5elite`/`mi6`/`mi6lite` un parche de velocidad también aplica internamente la corrección del límite regional; no es un checkbox aparte.
+- `mi6ultra` no es Leqi: es LKS32 y se parchea sobre un **volcado completo** (sin encabezado OTA). `sls` y `sld` comparten la misma tabla de velocidad upstream, por eso la GUI solo expone `sls` y `sld` queda como no disponible. `sls` aplica primero el forzado de región y después la constante de modo; el log refleja las dos escrituras.
 - `rfm` (region-free) y `rsls` (quitar límite Sport) existen upstream pero **no** se exponen (decisión D6).
-- **Orden canónico** (el servidor normaliza el orden del cliente): `sls, sld, slp, dms, fdv, cce, mss, mss0exp, chk, img`.
+- **Orden canónico** (el servidor normaliza el orden del cliente): `sls, sld, slp, dms, fdv, cce, mss, mss0exp, rsob, chk, img`.
 - **`mss0exp`:** si está presente, reemplaza por completo al parche `mss`; el servidor **ignora** cualquier valor `mss` enviado por el cliente. Se aplica después de los parches de velocidad/región y antes de `chk`/`img`. Requiere `allowExperimental=true`.
 
 ## 6. Detección
 
-Port de `bwpatcher/detect.py` (v1.1.6): ventana de encabezado `0x00..0x80`, etiquetas LEQI (`EU1`, `BU1`), mapas de producto/familia/tamaño, IDs BrightWay empaquetados, marcadores crudos, puntuación con `MIN_SCORE = 30` y manejo de empates. Es determinista y sin efectos secundarios.
+Port de `bwpatcher/detect.py` (v1.1.7): ventana de encabezado `0x00..0x80`, etiquetas LEQI (`EU1`, `BU1`), mapas de producto/familia/tamaño, IDs BrightWay empaquetados, marcadores crudos, puntuación con `MIN_SCORE = 30` y manejo de empates. Es determinista y sin efectos secundarios.
 
+- **Nuevo en 1.1.7:** si el encabezado no alcanza (o no existe), se escanea **todo** el archivo buscando sellos únicos de volcado completo (`FULLDUMP_IDS`). Hoy hay uno: `LKS071BT0006` → `mi6ultra`, que puntúa 50 y reporta `container: "fulldump"` con los offsets de cada sello. Un modelo detectado solo por sello no se parchea con `chk` (ver abajo).
 - El servidor **siempre** vuelve a detectar el modelo; no existe campo de modelo en la API (y enviarlo se rechaza).
 - No hay override manual: si la detección es incorrecta, se corrige la detección.
 - La respuesta incluye diagnósticos (puntaje, coincidencias, notas) para que el técnico vea por qué se eligió un modelo.
 
-**Modo volcado completo (`fullDump`)**: omite el parche automático `chk`; en modelos Leqi igualmente se agrega `img`. Aplica a ambos roles y queda auditado.
+**Modo volcado completo (`fullDump`)**: omite el parche automático `chk`; en modelos Leqi igualmente se agrega `img`. Aplica a ambos roles y queda auditado. En la UI se **pre-activa** cuando la detección reporta `container: "fulldump"` (igual que upstream), porque esos archivos no tienen encabezado OTA y un `chk` apuntaría a bytes equivocados.
 
 ## 7. API
 
@@ -177,7 +183,11 @@ Los límites de tasa usan Upstash Redis cuando hay `UPSTASH_REDIS_REST_URL`/`UPS
 ## 11. Pruebas y paridad
 
 - Rutas/servidor: `npx vitest run src/app/api/admin/firmware-patcher src/lib/ratelimit.test.ts` (matriz de roles, Origin, flag, tamaño, multipart malformado, modelo no soportado, parche desconocido, experimental para ambos roles, volcado completo, MSS0, auditoría fail-closed, rate limit, headers, sin persistencia, sin campo de aviso legal). Los tests usan un motor simulado (`src/lib/firmware-patcher/server/test-support.ts`).
-- Paridad contra Python (`scripts/firmware-parity.*`, bw-patcher 1.1.6 @ `95a8f33…`), vectores dorados MSS0 y detección: los entrega el motor (W1/W2); sin ese reporte la paridad está **UNVERIFIED**, no PASS.
+- Motor: `npx vitest run src/lib/firmware-patcher` (detección, matriz, ensamblador, modelos, MSS0).
+- **Paridad contra Python (bw-patcher 1.1.7 @ `3ce1cec…`)** — última corrida 2026-11-28:
+  - `mi6` y `mi6lite` sobre firmware real: **PASS** (18 comparaciones: detección + log + SHA-256 de salida), con `scripts/firmware-parity.ts --ref <bw-patcher @ 3ce1cec>`.
+  - `mi6ultra`: **paridad sintética PASS** contra el oráculo Python (log y hashes idénticos sobre un volcado sintético construido con las firmas); ver `src/lib/firmware-patcher/engine/__fixtures__/mi6ultra-synthetic-goldens.json`. **No** cuenta como evidencia de publicación (G5): falta un volcado real.
+  - Ensamblador: los formularios nuevos (`adds Rd, #imm`) están verificados byte a byte contra keystone 0.9.2 en `assembler/__fixtures__/keystone-goldens-1.1.7.json`.
 - Línea base del repo (sin cambios por esta función): `npm run lint` con 14 errores/5 advertencias y 2 fallos en `uruguay-locations.test.ts`.
 
 ## 12. Operación: flags, despliegue y rollback
@@ -203,9 +213,15 @@ Sin cambios en reglas de Firestore (`auditLog` ya es solo servidor).
 
 No hay sincronización automática. Para actualizar: revisar el diff upstream, revalidar la licencia, regenerar `capabilities.ts`, reejecutar la paridad y reverificar. Registrar la nueva versión/commit aquí y en `PROVENANCE.md`.
 
+- `git fetch` del repo upstream y anotar el commit nuevo.
+- `python scripts/firmware-parity/gen_capabilities.py --ref <checkout @ commit> --manifest scripts/firmware-parity/fixture-manifest.json --out src/lib/firmware-patcher/capabilities.ts` + `npx prettier --write` sobre el archivo.
+- `npx tsx scripts/firmware-parity.ts --ref <checkout> --python python` → debe dar `PASS`.
+- Ajustar el puerto TS a mano si cambió algún modelo (diff de `bwpatcher/`), agregar tests/goldens y correr `npx vitest run src/lib/firmware-patcher`.
+
 ## 14. Limitaciones conocidas
 
 - Sin override manual de modelo; una detección ambigua se corrige en el código, no en la UI.
+- **`mi6ultra` no está habilitado:** el motor y la detección están listos y con paridad sintética, pero falta un volcado real del modelo para cumplir G5. Mientras no exista, el modelo se detecta y la API responde `supported: false`.
 - Los parches experimentales (incluido `mss0exp`) no están validados físicamente.
 - El motor es síncrono: `maxDuration` limita la solicitud pero no interrumpe un parcheo ya iniciado; el límite de 4 MiB y el tope de operaciones simultáneas acotan el costo.
 - El limitador local no es distribuido cuando falta Upstash.

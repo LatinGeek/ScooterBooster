@@ -35,6 +35,13 @@ function raw(marker: string): Uint8Array {
   return data
 }
 
+/** Raw flash dump: no OTA header, only the v1.1.7 fulldump stamp somewhere in the body. */
+function fulldump(stamp = "LKS071BT0006", offset = 0xbe00): Uint8Array {
+  const data = new Uint8Array(0x10000)
+  fillAscii(data, offset, stamp)
+  return data
+}
+
 describe("detectBytes: LEQI", () => {
   it("resolves mi6 from product, size, family and EU2", () => {
     const det = detectBytes(leqi(0x012e, 0x0101, 0xa800, true))
@@ -123,6 +130,67 @@ describe("detectBytes: raw marker dumps", () => {
     expect(det.best).toBeNull()
     expect(det.notes.join(" ")).toContain("mi4pro2nd")
     expect(det.notes.join(" ")).toContain("mi5pro")
+  })
+})
+
+describe("detectBytes: fulldump body stamps (v1.1.7)", () => {
+  it("identifies mi6ultra from LKS071BT0006 anywhere in the image", () => {
+    const det = detectBytes(fulldump())
+    expect(det.family).toBe("brightway")
+    expect(det.container).toBe("fulldump")
+    expect(det.best).toBe("mi6ultra")
+    expect(det.ok).toBe(true)
+    expect(det.bwpatcher).toBe(true)
+    expect(det.header).toEqual({
+      type: "fulldump_id",
+      markers: [{ model: "mi6ultra", offset: "0xBE00", id: "LKS071BT0006" }],
+    })
+    expect(det.hits).toEqual([
+      { model: "mi6ultra", score: 50, reasons: ["+50 fulldump id LKS071BT0006@0xbe00"] },
+    ])
+  })
+
+  it("falls back to the stamp when the header window is only ambiguous", () => {
+    const data = fulldump()
+    fillAscii(data, 0x10, "LKS32MC081")
+    const det = detectBytes(data)
+    expect(det.container).toBe("fulldump")
+    expect(det.best).toBe("mi6ultra")
+    expect(det.ok).toBe(true)
+    // The ambiguity diagnostic survives; the stale tie note from the first finalize does not.
+    expect(det.notes.join(" ")).toContain("LKS32MC081 in header is ambiguous")
+    expect(det.notes.join(" ")).not.toContain("tied:")
+  })
+
+  it("keeps a conclusive header detection instead of scanning for stamps", () => {
+    const data = fulldump()
+    fillAscii(data, 0x10, "LKS32MC071CBT8FFP")
+    const det = detectBytes(data)
+    expect(det.best).toBe("mi5max")
+    expect(det.container).toBe("raw")
+  })
+
+  it("does not disturb Leqi EU1 detection", () => {
+    const data = leqi(0x012e, 0x0101, 0xa800, true)
+    fillAscii(data, 0x400, "LKS071BT0006")
+    const det = detectBytes(data)
+    expect(det.best).toBe("mi6")
+    expect(det.container).toBe("eu1")
+  })
+
+  it("reports an unknown stamp-free image without a bogus model", () => {
+    const det = detectBytes(fulldump("LKS071BT9999"))
+    expect(det.best).toBeNull()
+    expect(det.ok).toBe(false)
+    expect(det.notes.join(" ")).toContain("no recognizable header")
+  })
+
+  it("keeps mi6ultra detectable but unsupported without a real fixture (G5)", () => {
+    const det = detectFirmware(fulldump())
+    expect(det.best).toBe("mi6ultra")
+    expect(det.displayName).toBe("Xiaomi Electric Scooter 6 Ultra")
+    expect(det.model).toBeNull()
+    expect(det.supported).toBe(false)
   })
 })
 

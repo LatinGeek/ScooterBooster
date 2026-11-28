@@ -10,7 +10,17 @@
  */
 
 /** Canonical user-selectable patch codes (SPEC §4.3). `chk`/`img` are server-managed. */
-export const PATCH_CODES = ["sls", "sld", "slp", "dms", "fdv", "cce", "mss", "mss0exp"] as const
+export const PATCH_CODES = [
+  "sls",
+  "sld",
+  "slp",
+  "dms",
+  "fdv",
+  "cce",
+  "mss",
+  "mss0exp",
+  "rsob",
+] as const
 export type PatchCode = (typeof PATCH_CODES)[number]
 
 export type PatchSupport = "supported" | "experimental" | "unsupported"

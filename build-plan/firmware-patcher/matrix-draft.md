@@ -1,5 +1,7 @@
 # Capability matrix draft — bw-patcher v1.1.6 × ScooterBooster
 
+> **Pin update (2026-11-28):** the upstream pin moved to bw-patcher **v1.1.7** (`3ce1cec53898b91821744910f0e62971e4615a7e`). This document is the original W0 record produced against v1.1.6 and is intentionally not rewritten; see `build-plan/firmware-patcher/reports/upstream-1.1.7.md` for the delta.
+
 > **Owner:** W0 (draft) → W1 (generates `src/lib/firmware-patcher/capabilities.ts`).
 > **Upstream pin:** `scooterteam/bw-patcher` v1.1.6, commit `95a8f339787a1fb6486554d61b573b8e2b688c53` (2026-09-28).
 > **Generated:** 2026-11-07 by W0 against the **real pinned classes**.

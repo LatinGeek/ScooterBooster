@@ -34,6 +34,13 @@ describe("visiblePatches", () => {
   })
 })
 
+describe("createInitialPatchFormState", () => {
+  it("pre-checks full dump only when the caller asks (fulldump container)", () => {
+    expect(createInitialPatchFormState(PATCHES).fullDump).toBe(false)
+    expect(createInitialPatchFormState(PATCHES, { fullDump: true }).fullDump).toBe(true)
+  })
+})
+
 describe("evaluatePatchForm", () => {
   const patches = visiblePatches(PATCHES, "mi6")
 

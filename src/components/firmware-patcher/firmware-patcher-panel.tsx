@@ -195,7 +195,13 @@ export function FirmwarePatcherPanel({ role }: FirmwarePatcherPanelProps) {
             )
           : []
       setDetect(response)
-      setForm(createInitialPatchFormState(initialPatches))
+      // Upstream auto-checks "Full dump" when the container is a fulldump (bw-patcher 1.1.7);
+      // those images have no OTA header, so a checksum fix would target the wrong bytes.
+      setForm(
+        createInitialPatchFormState(initialPatches, {
+          fullDump: response.detection.container === "fulldump",
+        })
+      )
       setPhase("detected")
       setLiveMessage(
         response.detection.ok && response.detection.supported

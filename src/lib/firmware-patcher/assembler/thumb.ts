@@ -2,9 +2,9 @@
  * Minimal first-party Thumb/Thumb-2 assembler.
  *
  * Replaces `keystone.Ks(KS_ARCH_ARM, KS_MODE_THUMB).asm(code, addr)` for exactly the instruction
- * forms bw-patcher v1.1.6 emits (no GPL/native dependency, SPEC 4.5). Output is verified against
- * keystone 0.9.2 by golden vectors (`assembler/__fixtures__/keystone-goldens.json`) generated
- * with `scripts/firmware-parity/gen_golden_assembler.py`.
+ * forms bw-patcher v1.1.6–v1.1.7 emit (no GPL/native dependency, SPEC 4.5). Output is verified
+ * against keystone 0.9.2 by golden vectors (`assembler/__fixtures__/keystone-goldens*.json`)
+ * generated with `scripts/firmware-parity/gen_golden_assembler.py`.
  *
  * Contract:
  *  - Every encoding that keystone would produce for a supported form is produced byte-for-byte.
@@ -225,6 +225,18 @@ function encodeSimple(item: Extract<Item, { kind: "insn" }>): Halfwords {
       const imm3 = (imm >> 8) & 7
       const imm8 = imm & 0xff
       return [0xf240 | (i << 10) | imm4, (imm3 << 12) | (rd << 8) | imm8]
+    }
+
+    case "adds": {
+      // Two-operand ADD (immediate) T2: `adds Rd, #imm8` (keystone picks this form for the
+      // 2-operand syntax, including imm3-range values; wider/negative forms throw).
+      if (ops.length !== 2) unsupported(item, "three-operand adds")
+      const rd = parseReg(ops[0] ?? "")
+      if (rd === null) bad(item)
+      const imm = parseImm(ops[1] ?? "")
+      if (imm === null) bad(item)
+      if (isLo(rd) && imm >= 0 && imm <= 255) return [0x3000 | (rd << 8) | imm]
+      return unsupported(item, "adds immediate wider than 8 bits / non-low register")
     }
 
     case "cmp": {

@@ -85,9 +85,19 @@ describe("GET /api/admin/firmware-patcher/capabilities", () => {
     }>(response)
     expect(json.success).toBe(true)
     expect(json.data.enabled).toBe(true)
-    expect(json.data.upstream.commit).toBe("95a8f339787a1fb6486554d61b573b8e2b688c53")
+    expect(json.data.upstream.commit).toBe("3ce1cec53898b91821744910f0e62971e4615a7e")
     expect(json.data.limits).toMatchObject({ maxInputBytes: 4_194_304, maxOutputBytes: 8_388_608, maxPatches: 8 })
-    expect(json.data.patchOrder).toEqual(["sls", "sld", "slp", "dms", "fdv", "cce", "mss", "mss0exp"])
+    expect(json.data.patchOrder).toEqual([
+      "sls",
+      "sld",
+      "slp",
+      "dms",
+      "fdv",
+      "cce",
+      "mss",
+      "mss0exp",
+      "rsob",
+    ])
     expect(json.data.roleAccess).toEqual({ experimental: true, fullDump: true })
   })
 

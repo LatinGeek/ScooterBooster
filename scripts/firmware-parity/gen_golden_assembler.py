@@ -102,6 +102,14 @@ for rd in range(0, 8):
         add("movw", f"movw r{rd}, #{imm}", 0, imm <= 0xFFFF)
     add("movw", f"movw r{rd}, #0x15e", 0, True)
 
+# --- v1.1.7: two-operand ADD (immediate) ---------------------------------------------------
+# bwpatcher 1.1.7 mi6ultra emits `adds r1, #hi` after `movs r1, #lo` (hi = val - 0xFF).
+for rd in list(range(0, 8)) + [8, 12, 9]:
+    for imm in [0, 1, 2, 7, 8, 0x45, 0x70, 0x7A, 0xFF, 256, 300, -1]:
+        add("adds-imm", f"adds r{rd}, #{imm}", 0, rd <= 7 and 0 <= imm <= 255)
+add("adds-imm", "ADDS R1, #5", 0, True)
+add("adds-imm", "adds r1, r2, #3", 0, False)
+
 # --- branches with numeric (absolute) targets --------------------------------------------------
 for mn in ["b", "b.w", "bne", "bcs", "ble"]:
     for addr in [0, 0x1C042, 0x10000]:
@@ -252,18 +260,46 @@ for n in range(0, 6):
 add("pool-two", "ldr r2, =0x20000218\nldr r3, =0x20000230\nnop", 0x1C040, True)
 add("pool-two", "ldr r2, =0x20000218\nldr r3, =0x20000230\nnop", 0x1C042, True)
 
+# --- v1.1.7 templates: mi6ultra (LKS32, Thumb-1 only) --------------------------------------
+# speed_limit_drive / speed_limit_sport stub writes: movs+adds pair, then strh.
+for lo in [0, 1, 0x45, 0x7A, 0xFF]:
+    for hi in [0, 1, 0x70, 0xFF]:
+        add("tpl-mi6ultra-movs-adds", f"movs r1, #{lo}\nadds r1, #{hi}\nstrh r1, [r0, #0x2]", 0, True)
+        add("tpl-mi6ultra-movs-adds", f"movs r0, #{lo}\nadds r0, #{hi}", 0x2800, True)
+# motor_start_speed sites: cmp r0, #imm
+for val in [1, 5, 0x1E, 0x5A, 0x90]:
+    add("tpl-mi6ultra-mss", f"cmp r0, #{val}", 0x2800, True)
+# remove_soft_overspeed_brake: `b #0x82` + nop at the App-B site
+for addr in [0x2800, 0x4000, 0x9F00, 0xEF00]:
+    add("tpl-mi6ultra-rsob", f"b #{addr + 0x82}", addr, True)
+add("tpl-mi6ultra-rsob", "b #0x82\nnop", 0, True)
+# _force_high_region_stub: `b #0x1E` from the beq right before the drive stub
+add("tpl-mi6ultra-stub", "b #0x1e", 0, True)
+add("tpl-mi6ultra-stub", "nop", 0, True)
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", required=True)
+ap.add_argument(
+    "--families",
+    default="",
+    help="comma-separated family filter; emits only those vectors (keeps additive fixtures small)",
+)
 args = ap.parse_args()
+vectors = VECTORS
+if args.families:
+    wanted = {name.strip() for name in args.families.split(",") if name.strip()}
+    vectors = [v for v in VECTORS if v["f"] in wanted]
+    if not vectors:
+        raise SystemExit(f"no vectors matched --families {args.families}")
 with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
     json.dump(
         {
             "generator": "scripts/firmware-parity/gen_golden_assembler.py",
             "keystone": "0.9.2 (KS_ARCH_ARM, KS_MODE_THUMB)",
-            "count": len(VECTORS),
-            "vectors": VECTORS,
+            "count": len(vectors),
+            "vectors": vectors,
         },
         fh,
         separators=(",", ":"),
     )
-print("vectors:", len(VECTORS))
+print("vectors:", len(vectors))

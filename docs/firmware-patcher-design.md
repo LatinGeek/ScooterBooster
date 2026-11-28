@@ -1,5 +1,7 @@
 # Firmware Patcher — design package (W0)
 
+> **Pin update (2026-11-28):** the upstream pin moved to bw-patcher **v1.1.7** (`3ce1cec53898b91821744910f0e62971e4615a7e`). This document is the original W0 record produced against v1.1.6 and is intentionally not rewritten; see `build-plan/firmware-patcher/reports/upstream-1.1.7.md` for the delta.
+
 > **Run scope:** FP-PLAN · **Author:** W0 · **Date:** 2026-11-07
 > **Requirements authority:** `build-plan/firmware-patcher/SPEC.md` v1.0 (kept outside this worktree at `D:\Coding\ScooterBooster\build-plan\firmware-patcher\`; see report note). This document records decisions and design; it does **not** restate or change requirements — reference IDs (G*, D*, FP-*).
 > **Repo baseline:** `dec672512e1a91f5ec75dc6ddd576721f0a0a455` (`master`). **Upstream pin:** `scooterteam/bw-patcher` v1.1.6, `95a8f339787a1fb6486554d61b573b8e2b688c53`.

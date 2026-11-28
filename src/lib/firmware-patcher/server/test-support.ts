@@ -19,7 +19,7 @@ export function fakeCapabilities(): CapabilitiesView {
     default: def,
   })
   return {
-    upstream: { version: "1.1.6", commit: "95a8f339787a1fb6486554d61b573b8e2b688c53" },
+    upstream: { version: "1.1.7", commit: "3ce1cec53898b91821744910f0e62971e4615a7e" },
     models: [
       {
         model: "mi6",

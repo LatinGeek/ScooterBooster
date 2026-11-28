@@ -36,6 +36,7 @@ PATCHES = [
     ("cce", "cruise_control_enable"),
     ("mss", "motor_start_speed"),
     ("mss0exp", None),
+    ("rsob", "remove_soft_overspeed_brake"),
 ]
 
 # app.py slider label -> patch code
@@ -59,6 +60,7 @@ DISPLAY = {
     "mi5plus": "Xiaomi Electric Scooter 5 Plus",
     "mi6": "Mi 6",
     "mi6lite": "Mi 6 Lite",
+    "mi6ultra": "Xiaomi Electric Scooter 6 Ultra",
     "ultra4": "Ultra 4",
 }
 NON_PATCHER_DISPLAY = {
@@ -71,6 +73,8 @@ NON_PATCHER_DISPLAY = {
 
 # Detection containers per model (from detect.py tables: BW_ID values => packaged, raw markers => raw).
 RAW_MODELS = {"mi5max", "mi5", "mi4", "ultra4", "mi4pro2nd", "mi5pro", "mi4lite"}
+# v1.1.7: detected only by a fulldump body stamp (`FULLDUMP_IDS`), never by an OTA header.
+FULLDUMP_MODELS = {"mi6ultra"}
 
 MSS0_MODELS = {"mi6", "mi6lite"}
 
@@ -96,18 +100,23 @@ def parse_app(app_text):
 
 def gui_exposed(code, model, leqi_models):
     """Mirror of the model conditions in app.py (see 'Speed limits' / 'Other patches' sections)."""
-    if code in ("sls", "sld"):
+    if code == "sls":
         return True
+    if code == "sld":
+        # v1.1.7 hides Drive on mi6ultra: sport and drive share one speed table.
+        return model != "mi6ultra"
     if code == "slp":
         return model in leqi_models
     if code == "dms":
         return model in ("mi4", "ultra4")
     if code == "fdv":
-        return model not in ["mi4pro2nd", "mi5pro", *leqi_models]
+        return model not in ["mi4pro2nd", "mi5pro", "mi6ultra", *leqi_models]
     if code == "cce":
-        return model not in leqi_models
+        return model not in [*leqi_models, "mi6ultra"]
     if code == "mss":
         return model not in ("mi4", "mi4lite", "mi5plus")
+    if code == "rsob":
+        return model == "mi6ultra"
     return False
 
 
@@ -149,7 +158,12 @@ def main():
         else:
             base = "Core"
         is_leqi = model in leqi_models
-        containers = ["eu1"] if is_leqi else (["packaged", "raw"] if model in RAW_MODELS else ["packaged"])
+        if model in FULLDUMP_MODELS:
+            containers = ["fulldump"]
+        elif is_leqi:
+            containers = ["eu1"]
+        else:
+            containers = ["packaged", "raw"] if model in RAW_MODELS else ["packaged"]
 
         patches = {}
         for code, method_name in PATCHES:
@@ -179,7 +193,7 @@ def main():
             exposed = gui_exposed(code, model, leqi_models)
             if exposed and not implemented:
                 raise SystemExit("GUI exposes %s on %s but the class does not implement it" % (code, model))
-            if code in ("cce",):
+            if code in ("cce", "rsob"):
                 kind = "boolean"
             elif code == "fdv":
                 kind = "version"

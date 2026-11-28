@@ -33,8 +33,23 @@ describe("generated capability matrix", () => {
     expect(CAPABILITIES_UPSTREAM.version).toBe(UPSTREAM_PIN.version)
   })
 
-  it("has exactly the 11 patchable models", () => {
+  it("has exactly the 12 patchable models", () => {
     expect(Object.keys(CAPABILITY_MATRIX).sort()).toEqual([...PATCHABLE_MODELS].sort())
+    expect(PATCHABLE_MODELS).toHaveLength(12)
+  })
+
+  it("exposes rsob only on mi6ultra (upstream v1.1.7)", () => {
+    for (const model of PATCHABLE_MODELS) {
+      const patch = getModelCapability(model).patches.rsob
+      expect(patch.roles).toEqual(["admin", "technician"])
+      if (model === "mi6ultra") {
+        expect(patch.status).toBe("supported")
+        expect(patch.valueKind).toBe("boolean")
+        expect(getModelCapability(model).containers).toEqual(["fulldump"])
+      } else {
+        expect(patch.status).toBe("unsupported")
+      }
+    }
   })
 
   it("has every canonical patch entry for every model", () => {

@@ -8,7 +8,7 @@
  *   - output SHA-256 and size.
  *
  * Requirements:
- *   - `BW_PATCHER_REF` (or --ref): clean checkout of bw-patcher at 95a8f33.
+ *   - `BW_PATCHER_REF` (or --ref): clean checkout of bw-patcher at 3ce1cec (v1.1.7).
  *   - `BW_PATCHER_PYTHON` (or --python): interpreter with keystone/capstone/crcmod.
  *   - Real firmware fixtures at the manifest's `fixturesRoot` (never committed).
  *
@@ -17,7 +17,7 @@
  * models are listed explicitly and never counted as shipping evidence.
  *
  * Examples:
- *   npx tsx scripts/firmware-parity.ts --ref ../bw-patcher-95a8f33 \
+ *   npx tsx scripts/firmware-parity.ts --ref ../bw-patcher-3ce1cec \
  *     --python ../bw-patcher/.venv/Scripts/python.exe --out tmp/firmware-parity-report.json
  */
 

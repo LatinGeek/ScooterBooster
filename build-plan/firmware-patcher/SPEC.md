@@ -1,9 +1,9 @@
-# Firmware Patcher — Specification v1.0
+# Firmware Patcher — Specification v1.1
 
 > **Status:** AUTHORIZED — owner confirmed bw-patcher use, no legal disclaimer, both staff roles, full-dump and online operation. Implementation may proceed; G2 is recorded as Option A and G0/G1 are accepted.
-> **Date:** 2026-11-07
+> **Date:** 2026-11-07 (v1.0) · 2026-11-28 (v1.1: upstream pin bumped to v1.1.7)
 > **Repo baseline:** `dec672512e1a91f5ec75dc6ddd576721f0a0a455` (`master`, 2026-11-03, clean tree)
-> **Upstream reference:** `scooterteam/bw-patcher` v1.1.6, commit `95a8f339787a1fb6486554d61b573b8e2b688c53` (2026-09-28)
+> **Upstream reference:** `scooterteam/bw-patcher` v1.1.7, commit `3ce1cec53898b91821744910f0e62971e4615a7e` (2026-11-27)
 > **Authoritative for:** requirements, acceptance IDs, ownership boundaries and gates.
 > **Prompt pack:** [`PROMPT.md`](./PROMPT.md)
 
@@ -22,6 +22,7 @@
 | Version | Date       | Change                          | Author        |
 | ------- | ---------- | ------------------------------- | ------------- |
 | 1.0     | 2026-11-07 | Initial specification and gates | Prompt author |
+| 1.1     | 2026-11-28 | Upstream pin moved 1.1.6 → 1.1.7: `mi6ultra` model, `rsob` patch code, fulldump body-stamp detection. Requirements, gates (G0–G7) and decisions (D1–D9) are unchanged. | Alan (dev agent) |
 
 ---
 
@@ -35,7 +36,7 @@ Add an internal **Firmware Patcher** for users with the `admin` or `technician` 
 - auto-detect the scooter model from the firmware header;
 - show only model-appropriate patches and safe value ranges;
 - apply the selected patches server-side, producing a downloadable patched `.bin`;
-- behave equivalently to `bw-patcher` v1.1.6 at the pinned commit for every shipped model/patch;
+- behave equivalently to `bw-patcher` v1.1.7 at the pinned commit for every shipped model/patch;
 - fit ScooterBooster's existing Next.js 16 App Router, session/role guards, error handling, rate limiting, audit log and design system;
 - never flash, send to third parties or persist firmware beyond the in-memory request.
 
@@ -47,7 +48,7 @@ Add an internal **Firmware Patcher** for users with the `admin` or `technician` 
 - No batch processing, public API, webhook or external client.
 - No Xiaomi Cloud login or credential handling; the existing Token Extractor remains separate. A user may download firmware with it and then upload it here.
 - No manual model override in v1. A wrong model choice can brick a device; fix detection instead.
-- No automatic upstream sync. Pin v1.1.6 and document the update procedure.
+- No automatic upstream sync. Pin v1.1.7 and document the update procedure.
 - No copying the upstream Streamlit UI, legal text or branding.
 - No changes to booking, payment, technician or token-extractor behavior.
 - No "unlock speed" marketing claims or legal advice.
@@ -82,9 +83,9 @@ Rejected: **Option C — Pyodide/WASM bundle** for production. Bundle size, cold
 ### G3 — Upstream pin
 
 - Repository: `https://github.com/scooterteam/bw-patcher`
-- Version: **1.1.6**
-- Commit: **`95a8f339787a1fb6486554d61b573b8e2b688c53`**
-- Reference date: 2026-09-28
+- Version: **1.1.7**
+- Commit: **`3ce1cec53898b91821744910f0e62971e4615a7e`**
+- Reference date: 2026-11-27
 
 Record the pin in code provenance and in every parity report. Never use `master` as an unversioned reference.
 
@@ -125,7 +126,7 @@ This feature produces a file. It does not connect to, flash or update a scooter.
 | D3  | Experimental patches         | Both roles; explicit inline acknowledgment checkbox        | Product owner               | ACCEPTED |
 | D4  | Full-dump mode               | Both roles                                                 | Product owner               | ACCEPTED |
 | D5  | Audit failure behaviour      | Fail closed: no binary if audit write fails                | Product owner               | PROPOSED |
-| D6  | Expose `rfm`/`rsls` controls | No; match upstream GUI at v1.1.6                           | Product owner               | ACCEPTED |
+| D6  | Expose `rfm`/`rsls` controls | No; match upstream GUI at v1.1.7                           | Product owner               | ACCEPTED |
 | D7  | Architecture                 | Option A (pure TS port)                                    | Product owner + coordinator | ACCEPTED |
 | D8  | Online operation             | Allowed; v1 makes no outbound calls                        | Product owner               | ACCEPTED |
 | D9  | MSS0 experiment              | Latest coherent-latch MSS0 for `mi6`/`mi6lite`, both roles | Product owner               | ACCEPTED |
@@ -147,13 +148,13 @@ This feature produces a file. It does not connect to, flash or update a scooter.
 
 ---
 
-## 4. Upstream behaviour to clone (v1.1.6)
+## 4. Upstream behaviour to clone (v1.1.7)
 
 > The README is stale. The authoritative source is the code at the pinned commit.
 
 ### 4.1 Patchable models
 
-`bwpatcher/modules` at v1.1.6 exposes these patchable model modules:
+`bwpatcher/modules` at v1.1.7 exposes these patchable model modules:
 
 | Model code  | Upstream class     | Base patcher                | Typical display                |
 | ----------- | ------------------ | --------------------------- | ------------------------------ |
@@ -167,32 +168,37 @@ This feature produces a file. It does not connect to, flash or update a scooter.
 | `mi5plus`   | `Mi5plusPatcher`   | Core (plaintext full image) | Xiaomi Electric Scooter 5 Plus |
 | `mi6`       | `Mi6Patcher`       | N32/Leqi padding            | Mi 6                           |
 | `mi6lite`   | `Mi6litePatcher`   | N32/Leqi padding            | Mi 6 Lite                      |
+| `mi6ultra`  | `Mi6ultraPatcher`  | LKS32 (full dump, App B)    | Xiaomi Electric Scooter 6 Ultra |
 | `ultra4`    | `Ultra4Patcher`    | LKS32                       | Ultra 4                        |
 
 Detection may also recognise non-patchable labels (`3lite`, `6esstl`, `6pro_or_6max`, `mi4lite2`, `t2201`). Those must never be patchable.
 
-### 4.2 User-facing patch controls at v1.1.6
+### 4.2 User-facing patch controls at v1.1.7
 
 The upstream GUI (`app.py`) exposes these controls. Exact support/experimental flags must be generated from the pinned classes, not assumed from this table.
 
 | Code      | Label                                     | Control                 | Value/range/default              | Model rule                                                                  |
 | --------- | ----------------------------------------- | ----------------------- | -------------------------------- | --------------------------------------------------------------------------- |
-| `sls`     | Sport speed limit                         | checkbox + slider       | 1.0–35.0, 0.1, default 25.0      | All models                                                                  |
-| `sld`     | Drive speed limit                         | checkbox + slider       | 1.0–35.0, 0.1, default 15.0      | All models                                                                  |
+| `sls`     | Sport speed limit (`mi6ultra`: top speed) | checkbox + slider       | 1.0–35.0, 0.1, default 25.0      | All models                                                                  |
+| `sld`     | Drive speed limit                         | checkbox + slider       | 1.0–35.0, 0.1, default 15.0      | All models except `mi6ultra`                                                |
 | `slp`     | Walk/pedestrian speed limit               | checkbox + slider       | 1.0–35.0, 0.1, default 6.0       | Leqi models only: `mi5elite`, `mi6`, `mi6lite`, `mi5plus`                   |
 | `dms`     | Dashboard max speed                       | checkbox + slider       | 1.0–29.6, 0.1, default 22.0      | `mi4`, `ultra4`                                                             |
 | `mss`     | Motor start speed                         | checkbox + slider       | 1.0–9.0, 0.1, default 5.0        | All except `mi4`, `mi4lite`, `mi5plus`; experimental on `mi6`/`mi6lite`     |
-| `fdv`     | Fake firmware version                     | checkbox + 4-digit text | exactly 4 digits, default `0000` | All except `mi4pro2nd`, `mi5pro`, and Leqi models                           |
-| `cce`     | Cruise control enable                     | checkbox                | boolean                          | All except Leqi models                                                      |
+| `fdv`     | Fake firmware version                     | checkbox + 4-digit text | exactly 4 digits, default `0000` | All except `mi4pro2nd`, `mi5pro`, `mi6ultra`, and Leqi models               |
+| `cce`     | Cruise control enable                     | checkbox                | boolean                          | All except Leqi models and `mi6ultra`                                       |
+| `rsob`    | No downhill overspeed brake               | checkbox                | boolean, default off             | `mi6ultra` only                                                             |
 | `mss0exp` | MSS0 experimental launch (coherent latch) | checkbox                | boolean, default off             | `mi6`, `mi6lite` only; both roles; overrides the `mss` slider when selected |
-| —         | Full dump                                 | checkbox                | boolean, default off             | Both roles (D4); controls whether `chk` is auto-appended                    |
+| —         | Full dump                                 | checkbox                | boolean, default off*            | Both roles (D4); controls whether `chk` is auto-appended                    |
 | `chk`     | Fix checksum                              | auto                    | —                                | Appended automatically when **not** full dump                               |
 | `img`     | Create full image                         | auto                    | —                                | Appended automatically for Leqi models, including full-dump mode            |
+
+\* v1.1.7 pre-checks Full dump in the upstream GUI when detection reports `container == "fulldump"`.
 
 Important upstream semantics:
 
 - `rfm` (region-free) and `rsls` (remove sport speed limit) exist in `patch_map` but are **not** exposed as user controls in `app.py`. Do not add them in v1 (D6).
 - For `mi5elite`, `mi6` and `mi6lite` (the `LeqiSpeedPatcher` / `LeqiPaddingSpeedPatcher` subclasses), a speed patch also applies the model's internal region-limit fix. That is part of the speed patch, not a separate checkbox. `mi5plus` has an explicit `region_free()` method but does **not** invoke it from its speed patches, so it must not be presented as an automatic region-free behaviour.
+- For `mi6ultra`, `speed_limit_sport` calls `speed_limit_drive` internally: the region check must be forced high (`speed_limit_force_high_stub`) before the drive table constant and the mode-5 sport constant are rewritten. `sld` is therefore not offered separately, and only the live App B window (`0x2800..0xF000`) may be patched — a second signature hit in the idle Path-B staging mirror at `0xF004+` must never be touched.
 - `chk` must run after all user patches. `img` runs after `chk` for Leqi models.
 - In full-dump mode, `chk` is skipped; `img` is still appended for Leqi models.
 - The upstream `patch_firmware(..., web=True)` raises on error. The web endpoint must be all-or-nothing: if any selected patch fails, emit no file.
@@ -204,10 +210,10 @@ Important upstream semantics:
 Normalise server-side, regardless of client order:
 
 ```text
-sls, sld, slp, dms, fdv, cce, mss, mss0exp, chk, img
+sls, sld, slp, dms, fdv, cce, mss, mss0exp, rsob, chk, img
 ```
 
-Omit codes that were not selected or that are model-inapplicable. Reject duplicates. `mss0exp` is applied after the normal `mss` patch and before `chk`/`img`; when selected it supersedes the user's `mss` value. `chk` and `img` are server-managed and must not be accepted from the client.
+Omit codes that were not selected or that are model-inapplicable. Reject duplicates. `mss0exp` is applied after the normal `mss` patch and before `chk`/`img`; when selected it supersedes the user's `mss` value. `chk` and `img` are server-managed and must not be accepted from the client. `rsob` was appended after the existing codes in v1.1.7 so the 1.1.6 ordering is unchanged.
 
 ### 4.4 Detection
 
@@ -218,7 +224,8 @@ Port `bwpatcher/detect.py` exactly:
 - LEQI product/family/size maps;
 - BrightWay packaged ID map and 4-character prefixes;
 - raw marker scanning (`LKS32MC071CBT8FFP`, `LKS32MC071CBT8FF`, `LKS32MC081`, `SZMC-ES-ZM-0283M`, `SUNWODA`, `DEPRD5C`, `DEPRA3ES`);
-- scoring, `MIN_SCORE = 30`, tie/ambiguity handling, notes;
+- fulldump body stamps (`FULLDUMP_IDS`: `LKS071BT0006` → `mi6ultra`, score 50, `container: "fulldump"`, header `fulldump_id` with per-stamp offsets). Stamps are scanned over the whole image only when the header did not already produce an `ok` detection; the raw-marker branch and the no-header branch both fall back to them;
+- scoring, `MIN_SCORE = 30`, tie/ambiguity handling, notes, and the v1.1.7 re-finalize reset (stale tie/support notes are dropped when a second finalize pass runs);
 - `ok` only when the best model is a patchable module and not a non-patcher label.
 
 Detection is side-effect free and deterministic. Return diagnostics so a technician can see why a model was selected.
@@ -252,7 +259,7 @@ The generated matrix is authoritative for upstream patches. Extend it with the c
 
 ### 4.7 MSS0 experimental patch — latest coherent-latch experiment
 
-This is a **ScooterBooster custom experimental patch**, not an upstream v1.1.6 patch. It integrates the latest MSS0 experiment from `D:\Coding\Firmware disassembling` (read-only reference; do not copy firmware binaries into the repo).
+This is a **ScooterBooster custom experimental patch**, not an upstream v1.1.7 patch. It integrates the latest MSS0 experiment from `D:\Coding\Firmware disassembling` (read-only reference; do not copy firmware binaries into the repo).
 
 - Patch code: **`mss0exp`**.
 - Label: **MSS0 experimental launch (coherent latch)**.
@@ -555,7 +562,7 @@ Recorded on 2026-11-07 on the prompt-author host. W0 must re-verify before fan-o
 - Create a disposable Python venv outside the repo or in a gitignored directory, e.g. `.venv-bw-patcher/`.
 - Install the pinned upstream reference (or its dependencies) there; never use production credentials.
 - If `keystone-engine` cannot install on the available Python, record the exact error and mark parity **UNVERIFIED**. Do not substitute a different assembler and claim parity.
-- The reference checkout must be at `95a8f339787a1fb6486554d61b573b8e2b688c53`; record `git rev-parse HEAD`.
+- The reference checkout must be at `3ce1cec53898b91821744910f0e62971e4615a7e`; record `git rev-parse HEAD`.
 
 ---
 

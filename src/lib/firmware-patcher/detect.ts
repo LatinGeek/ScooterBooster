@@ -1,9 +1,12 @@
 /**
  * Firmware model detection — exact port of bwpatcher/detect.py.
  *
- * Upstream: scooterteam/bw-patcher v1.1.6 @ 95a8f339787a1fb6486554d61b573b8e2b688c53
+ * Upstream: scooterteam/bw-patcher v1.1.7 @ 3ce1cec53898b91821744910f0e62971e4615a7e
  * (CC BY-NC-SA 4.0, see PROVENANCE.md). Deterministic, side-effect free; never throws for
  * malformed input (an unrecognised header yields `ok: false` plus diagnostics in `notes`).
+ *
+ * v1.1.7 adds fulldump body stamps: an OTA header is optional, so a raw flash dump is scanned
+ * for unique ASCII stamps past `[0x00, 0x80)` (`FULLDUMP_IDS`).
  */
 
 import { getModelDisplayName, isModelShipped } from "./capabilities"
@@ -13,6 +16,7 @@ import {
   type Detection,
   type DetectionHit,
   type FirmwareDetection,
+  type FulldumpHeader,
   type LeqiHeader,
   type PackagedHeader,
   type RawDumpHeader,
@@ -21,6 +25,7 @@ import {
 export const HEADER_LEN = 0x80
 export const MIN_BODY = 0x400
 export const MIN_SCORE = 30
+export const FULLDUMP_ID_SCORE = 50
 
 const LEQI_TAGS: readonly string[] = ["EU1\0", "BU1\0"]
 
@@ -81,6 +86,14 @@ const RAW_NEEDLES: readonly string[] = [
   "DEPRA3ES",
 ]
 
+/**
+ * Fulldump body stamps (past [0x00, 0x80)), upstream `FULLDUMP_IDS`. Only wire a model here
+ * once the stamp is confirmed unique for it.
+ */
+const FULLDUMP_IDS: Readonly<Record<string, string>> = {
+  LKS071BT0006: "mi6ultra",
+}
+
 // ---------------------------------------------------------------------------
 // Small byte helpers (kept local so detect.ts has no engine dependency)
 // ---------------------------------------------------------------------------
@@ -119,6 +132,11 @@ function findAscii(buf: Uint8Array, needle: string, from = 0): number {
 
 function upperHex(value: number, pad = 0): string {
   return value.toString(16).toUpperCase().padStart(pad, "0")
+}
+
+/** Python `f"{n:#x}"` (lower-case digits, no padding). */
+function pyHex(value: number): string {
+  return `0x${value.toString(16)}`
 }
 
 // ---------------------------------------------------------------------------
@@ -196,6 +214,46 @@ function parseRawMarkers(h: Uint8Array): string[] {
   return tags
 }
 
+interface FulldumpHit {
+  model: string
+  offset: number
+  needle: string
+}
+
+/** Upstream `parse_fulldump_ids`: first occurrence of each stamp, anywhere in the image. */
+function parseFulldumpIds(data: Uint8Array): FulldumpHit[] {
+  const hits: FulldumpHit[] = []
+  for (const [needle, model] of Object.entries(FULLDUMP_IDS)) {
+    const offset = findAscii(data, needle)
+    if (offset >= 0) hits.push({ model, offset, needle })
+  }
+  return hits
+}
+
+/**
+ * Upstream `_apply_fulldump_ids`: promote the detection to `fulldump` and score every stamp
+ * found. Returns false when the image carries no known stamp (no state is touched).
+ */
+function applyFulldumpIds(det: Detection, scores: Scores, data: Uint8Array): boolean {
+  const bodyHits = parseFulldumpIds(data)
+  if (bodyHits.length === 0) return false
+  if (det.family === "unknown") det.family = "brightway"
+  det.container = "fulldump"
+  const header: FulldumpHeader = {
+    type: "fulldump_id",
+    markers: bodyHits.map((hit) => ({
+      model: hit.model,
+      offset: `0x${upperHex(hit.offset)}`,
+      id: hit.needle,
+    })),
+  }
+  det.header = header
+  for (const hit of bodyHits) {
+    add(scores, hit.model, FULLDUMP_ID_SCORE, `fulldump id ${hit.needle}@${pyHex(hit.offset)}`)
+  }
+  return true
+}
+
 // ---------------------------------------------------------------------------
 // Scoring
 // ---------------------------------------------------------------------------
@@ -233,6 +291,14 @@ function finalize(det: Detection, scores: Scores): void {
       scores.delete(key)
     }
   }
+
+  // Drop stale tie / support notes from a prior finalize pass (upstream v1.1.7 can finalize twice).
+  det.notes = det.notes.filter(
+    (note) => !note.startsWith("tied:") && !note.endsWith("is not a bwpatcher module")
+  )
+  det.best = null
+  det.ok = false
+  det.bwpatcher = false
 
   // Array.prototype.sort is stable (ES2019); equal scores keep insertion order like Python.
   const hits = [...scores.values()].sort((a, b) => b.score - a.score)
@@ -380,6 +446,14 @@ export function detectBytes(data: Uint8Array): Detection {
       det.notes.push("SZMC-ES-ZM-0283M in header is ambiguous (mi4pro2nd vs mi5pro)")
     }
     if (joined.includes("SUNWODA")) add(scores, "mi4lite", 20, "header SUNWODA")
+    finalize(det, scores)
+    if (det.ok) return det
+    // Header-window MCU strings alone are often ambiguous; try fulldump stamps.
+    if (applyFulldumpIds(det, scores, data)) finalize(det, scores)
+    return det
+  }
+
+  if (applyFulldumpIds(det, scores, data)) {
     finalize(det, scores)
     return det
   }

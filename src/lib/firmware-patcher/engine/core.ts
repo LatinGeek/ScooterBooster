@@ -74,6 +74,11 @@ export class CorePatcher {
     return notImplemented("remove_speed_limit_sport")
   }
 
+  /** Upstream v1.1.7 `remove_soft_overspeed_brake` (RSOB, mi6ultra only). */
+  removeSoftOverspeedBrake(): PatchOp[] {
+    return notImplemented("remove_soft_overspeed_brake")
+  }
+
   regionFree(): PatchOp[] {
     return notImplemented("region_free")
   }
