@@ -30,6 +30,10 @@ describe("canTransitionBookingStatus", () => {
     expect(canTransitionBookingStatus("technician", "in_progress", "completed")).toBe(true)
   })
 
+  it("allows technicians to close a confirmed booking in one step", () => {
+    expect(canTransitionBookingStatus("technician", "confirmed", "completed")).toBe(true)
+  })
+
   it("lets admins perform broader recovery transitions", () => {
     expect(canTransitionBookingStatus("admin", "pending", "expired")).toBe(true)
   })

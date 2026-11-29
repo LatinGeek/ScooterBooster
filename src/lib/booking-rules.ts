@@ -9,7 +9,7 @@ const ALLOWED_TRANSITIONS: Record<BookingActorRole, Partial<Record<Booking["stat
     },
     technician: {
       pending: ["confirmed", "cancelled_by_technician"],
-      confirmed: ["in_progress"],
+      confirmed: ["in_progress", "completed"],
       in_progress: ["completed"],
     },
     admin: {

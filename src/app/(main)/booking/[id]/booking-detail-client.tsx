@@ -399,14 +399,24 @@ function ActionBar({
     return (
       <div className="flex flex-wrap gap-3">
         {role === "technician" && (
-          <Button onClick={() => transition("in_progress")} disabled={!!loading}>
-            {loading === "in_progress" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Wrench className="h-4 w-4" />
-            )}
-            Marcar en curso
-          </Button>
+          <>
+            <Button onClick={() => transition("in_progress")} disabled={!!loading}>
+              {loading === "in_progress" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Wrench className="h-4 w-4" />
+              )}
+              Marcar en curso
+            </Button>
+            <Button variant="outline" onClick={() => transition("completed")} disabled={!!loading}>
+              {loading === "completed" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle className="h-4 w-4" />
+              )}
+              Marcar como completada
+            </Button>
+          </>
         )}
       </div>
     )

@@ -40,10 +40,19 @@ const TAB_STATUSES: Record<Tab, BookingStatus[]> = {
   cancelled: ["cancelled_by_user", "cancelled_by_technician", "expired"],
 }
 
-const TECH_TRANSITIONS: Partial<Record<BookingStatus, { label: string; next: BookingStatus }>> = {
-  confirmed: { label: "Iniciar servicio", next: "in_progress" },
-  in_progress: { label: "Marcar completado", next: "completed" },
-  pending: { label: "Cancelar reserva", next: "cancelled_by_technician" },
+interface TechAction {
+  label: string
+  next: BookingStatus
+  destructive?: boolean
+}
+
+const TECH_ACTIONS: Partial<Record<BookingStatus, TechAction[]>> = {
+  pending: [{ label: "Cancelar reserva", next: "cancelled_by_technician", destructive: true }],
+  confirmed: [
+    { label: "Iniciar servicio", next: "in_progress" },
+    { label: "Marcar completado", next: "completed" },
+  ],
+  in_progress: [{ label: "Marcar completado", next: "completed" }],
 }
 
 function formatDate(iso: string) {
@@ -203,7 +212,7 @@ export function TechnicianBookingsClient({
           {grouped[activeTab].map((booking) => {
             const cfg = STATUS_CONFIG[booking.status]
             const StatusIcon = cfg.icon
-            const transition = TECH_TRANSITIONS[booking.status]
+            const actions = TECH_ACTIONS[booking.status] ?? []
             const isBusy = transitioning === booking.id
             const service = services[booking.serviceId]
             const model = models[booking.scooterModelId]
@@ -250,17 +259,18 @@ export function TechnicianBookingsClient({
                 ) : null}
 
                 <div className="flex flex-wrap gap-2 border-t border-[#f3f4f6] pt-4">
-                  {transition ? (
+                  {actions.map((action) => (
                     <Button
+                      key={action.next}
                       size="sm"
                       disabled={isBusy}
-                      onClick={() => void handleTransition(booking.id, transition.next)}
-                      className={transition.next === "cancelled_by_technician" ? "bg-red-500 hover:bg-red-600" : ""}
+                      onClick={() => void handleTransition(booking.id, action.next)}
+                      className={action.destructive ? "bg-red-500 hover:bg-red-600" : ""}
                     >
                       {isBusy ? <Wrench className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-                      {transition.label}
+                      {action.label}
                     </Button>
-                  ) : null}
+                  ))}
 
                   {whatsappUrl ? (
                     <Button variant="outline" size="sm" asChild>

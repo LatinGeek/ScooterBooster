@@ -26,8 +26,18 @@ export default async function EarningsPage() {
   const allBookings = await getBookingsByTechnician(tech.id)
   const completed = allBookings.filter((b) => b.status === "completed")
 
-  const serviceIds = [...new Set(completed.map((b) => b.serviceId))]
-  const modelIds = [...new Set(completed.map((b) => b.scooterModelId))]
+  const now = new Date()
+  const unclosed = allBookings
+    .filter(
+      (b) =>
+        (b.status === "confirmed" || b.status === "in_progress") &&
+        new Date(b.scheduledDate) < now
+    )
+    .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate))
+
+  const related = [...completed, ...unclosed]
+  const serviceIds = [...new Set(related.map((b) => b.serviceId))]
+  const modelIds = [...new Set(related.map((b) => b.scooterModelId))]
 
   const [serviceSnaps, modelSnaps] = await Promise.all([
     serviceIds.length
@@ -53,6 +63,7 @@ export default async function EarningsPage() {
   return (
     <EarningsClient
       bookings={completed}
+      unclosedBookings={unclosed}
       services={services}
       models={models}
       totalEarnings={totalEarnings}
