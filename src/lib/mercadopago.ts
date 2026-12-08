@@ -11,6 +11,25 @@ interface CreatePaymentLinkParams {
   guestAccessToken?: string
 }
 
+const DEFAULT_PAYMENT_LINK_TTL_MINUTES = 60
+const MIN_PAYMENT_LINK_TTL_MINUTES = 10
+const MAX_PAYMENT_LINK_TTL_MINUTES = 24 * 60
+
+/**
+ * How long a MercadoPago Checkout Pro preference accepts payments.
+ * Configurable because the payment window is a business decision: it also
+ * defines how long an unpaid booking blocks the technician slot.
+ */
+export function getPaymentLinkTtlMs(): number {
+  const raw = Number(process.env.MERCADOPAGO_PREFERENCE_TTL_MINUTES)
+  const minutes = Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_PAYMENT_LINK_TTL_MINUTES
+  const clamped = Math.min(
+    Math.max(minutes, MIN_PAYMENT_LINK_TTL_MINUTES),
+    MAX_PAYMENT_LINK_TTL_MINUTES
+  )
+  return clamped * 60 * 1000
+}
+
 function getMercadoPagoWebhookUrl(): string {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://scooterbooster.uy"
   const url = new URL(appUrl)
@@ -29,10 +48,14 @@ function getMercadoPagoWebhookUrl(): string {
 }
 
 export async function createPaymentLink(params: CreatePaymentLinkParams): Promise<PaymentLink> {
+  const ttlMs = getPaymentLinkTtlMs()
+  const expiresAt = new Date(Date.now() + ttlMs).toISOString()
+
   if (process.env.E2E_MOCK_MERCADOPAGO === "1") {
     return {
       preferenceId: `e2e-${params.bookingId}`,
       initPoint: `https://www.mercadopago.com.uy/checkout/v1/redirect?pref_id=e2e-${params.bookingId}`,
+      expiresAt,
     }
   }
 
@@ -47,9 +70,10 @@ export async function createPaymentLink(params: CreatePaymentLinkParams): Promis
   })
   const preference = new Preference(client)
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://scooterbooster.uy"
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
-  const guestQuery = params.guestAccessToken ? `?guest_token=${encodeURIComponent(params.guestAccessToken)}` : ""
+  const guestQuery = params.guestAccessToken
+    ? `?guest_token=${encodeURIComponent(params.guestAccessToken)}`
+    : ""
   const result = await preference.create({
     body: {
       items: [
@@ -77,6 +101,7 @@ export async function createPaymentLink(params: CreatePaymentLinkParams): Promis
   return {
     preferenceId: result.id!,
     initPoint: result.init_point!,
+    expiresAt,
   }
 }
 

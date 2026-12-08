@@ -1,9 +1,9 @@
-﻿"use client"
+"use client"
 
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { CalendarDays, CreditCard, Receipt, Search, XCircle } from "lucide-react"
+import { CalendarDays, CreditCard, Receipt, RefreshCw, Search, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { Booking, ScooterModel, Service, Technician, User } from "@/types"
@@ -50,7 +50,13 @@ const paymentLabels: Record<Booking["paymentStatus"], string> = {
   refunded: "Reintegrado",
 }
 
-export function AdminBookingsClient({ bookings: initialBookings, users, technicians, services, models }: Props) {
+export function AdminBookingsClient({
+  bookings: initialBookings,
+  users,
+  technicians,
+  services,
+  models,
+}: Props) {
   const [bookings, setBookings] = useState(initialBookings)
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState<StatusFilter>("all")
@@ -84,7 +90,7 @@ export function AdminBookingsClient({ bookings: initialBookings, users, technici
         "",
         `Técnico: ${technicians[booking.technicianId]?.displayName ?? booking.technicianId}`,
         `Usuario: ${users[booking.userId]?.displayName ?? booking.userId}`,
-      ].join("\n"),
+      ].join("\n")
     )
 
     if (!confirmed) {
@@ -108,12 +114,57 @@ export function AdminBookingsClient({ bookings: initialBookings, users, technici
         current.map((item) =>
           item.id === booking.id
             ? { ...item, status: "cancelled_by_user", updatedAt: new Date().toISOString() }
-            : item,
-        ),
+            : item
+        )
       )
       toast.success("Reserva cancelada desde el panel admin.")
     } catch {
       toast.error("No pudimos cancelar la reserva.")
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function regeneratePaymentLink(booking: Booking) {
+    setBusyId(booking.id)
+    try {
+      const response = await fetch(`/api/admin/bookings/${booking.id}/payment-link`, {
+        method: "POST",
+      })
+      const json = (await response.json()) as {
+        success?: boolean
+        data?: { initPoint: string; expiresAt: string }
+        error?: string
+      }
+
+      if (!response.ok || !json.success || !json.data?.initPoint) {
+        toast.error(json.error ?? "No pudimos regenerar el link de pago.")
+        return
+      }
+
+      const { initPoint, expiresAt } = json.data
+
+      setBookings((current) =>
+        current.map((item) =>
+          item.id === booking.id
+            ? {
+                ...item,
+                paymentLinkUrl: initPoint,
+                paymentLinkExpiresAt: expiresAt,
+                updatedAt: new Date().toISOString(),
+              }
+            : item
+        )
+      )
+
+      try {
+        await navigator.clipboard.writeText(initPoint)
+        toast.success("Link regenerado y copiado. Ya podés enviárselo al cliente.")
+      } catch {
+        toast.success("Link regenerado. Copialo desde el botón Pago.")
+      }
+    } catch {
+      toast.error("No pudimos regenerar el link de pago.")
     } finally {
       setBusyId(null)
     }
@@ -148,8 +199,8 @@ export function AdminBookingsClient({ bookings: initialBookings, users, technici
                 refundedAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
               }
-            : item,
-        ),
+            : item
+        )
       )
       toast.success("Reembolso registrado correctamente.")
     } finally {
@@ -173,7 +224,7 @@ export function AdminBookingsClient({ bookings: initialBookings, users, technici
 
       <div className="grid gap-3 rounded-2xl border border-[#e5e7eb] bg-white p-4 shadow-sm lg:grid-cols-[minmax(0,1fr)_220px_220px]">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca3af]" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#9ca3af]" />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -216,10 +267,16 @@ export function AdminBookingsClient({ bookings: initialBookings, users, technici
           const canRefund = booking.paymentStatus === "paid"
           const canCancel =
             booking.paymentStatus !== "paid" &&
-            !["cancelled_by_user", "cancelled_by_technician", "completed", "expired"].includes(booking.status)
+            !["cancelled_by_user", "cancelled_by_technician", "completed", "expired"].includes(
+              booking.status
+            )
+          const canRegenerate = booking.status === "pending" && booking.paymentStatus !== "paid"
 
           return (
-            <article key={booking.id} className="rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-sm">
+            <article
+              key={booking.id}
+              className="rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-sm"
+            >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -237,14 +294,36 @@ export function AdminBookingsClient({ bookings: initialBookings, users, technici
                     {service?.name ?? booking.serviceId} · {model?.name ?? booking.scooterModelId}
                   </h2>
                   <div className="grid gap-1 text-sm text-[#6b7280] sm:grid-cols-2">
-                    <p><strong className="text-[#374151]">Usuario:</strong> {user?.displayName ?? booking.userId}</p>
-                    <p><strong className="text-[#374151]">Tecnico:</strong> {technician?.displayName ?? booking.technicianId}</p>
-                    <p><strong className="text-[#374151]">Fecha:</strong> {formatDate(booking.scheduledDate)}</p>
-                    <p><strong className="text-[#374151]">Reserva online:</strong> {formatMoney(booking.serviceFee)}</p>
-                    <p><strong className="text-[#374151]">Pago al técnico:</strong> {formatMoney(booking.basePrice)}</p>
+                    <p>
+                      <strong className="text-[#374151]">Usuario:</strong>{" "}
+                      {user?.displayName ?? booking.userId}
+                    </p>
+                    <p>
+                      <strong className="text-[#374151]">Tecnico:</strong>{" "}
+                      {technician?.displayName ?? booking.technicianId}
+                    </p>
+                    <p>
+                      <strong className="text-[#374151]">Fecha:</strong>{" "}
+                      {formatDate(booking.scheduledDate)}
+                    </p>
+                    <p>
+                      <strong className="text-[#374151]">Reserva online:</strong>{" "}
+                      {formatMoney(booking.serviceFee)}
+                    </p>
+                    <p>
+                      <strong className="text-[#374151]">Pago al técnico:</strong>{" "}
+                      {formatMoney(booking.basePrice)}
+                    </p>
                   </div>
                   {booking.paymentId ? (
-                    <p className="text-xs text-[#6b7280]">Payment ID: <span className="font-mono">{booking.paymentId}</span></p>
+                    <p className="text-xs text-[#6b7280]">
+                      Payment ID: <span className="font-mono">{booking.paymentId}</span>
+                    </p>
+                  ) : null}
+                  {booking.paymentLinkExpiresAt ? (
+                    <p className="text-xs text-[#6b7280]">
+                      Link de pago válido hasta {formatDate(booking.paymentLinkExpiresAt)}
+                    </p>
                   ) : null}
                 </div>
 
@@ -257,6 +336,16 @@ export function AdminBookingsClient({ bookings: initialBookings, users, technici
                       <a href={booking.paymentLinkUrl} target="_blank" rel="noreferrer">
                         <CreditCard className="mr-2 h-4 w-4" /> Pago
                       </a>
+                    </Button>
+                  ) : null}
+                  {canRegenerate ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => regeneratePaymentLink(booking)}
+                      disabled={busyId === booking.id}
+                    >
+                      <RefreshCw className="mr-2 h-4 w-4" />
+                      {booking.paymentLinkUrl ? "Regenerar link" : "Generar link"}
                     </Button>
                   ) : null}
                   <Button

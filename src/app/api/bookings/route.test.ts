@@ -213,6 +213,7 @@ describe("/api/bookings", () => {
     mocks.createPaymentLink.mockResolvedValue({
       preferenceId: "pref-1",
       initPoint: "https://mp.test/pay/booking-1",
+      expiresAt: "2026-04-20T12:00:00.000Z",
     })
 
     const response = await POST(
@@ -246,12 +247,14 @@ describe("/api/bookings", () => {
     expect(mocks.updateBookingPaymentLink).toHaveBeenCalledWith(
       "booking-1",
       "pref-1",
-      "https://mp.test/pay/booking-1"
+      "https://mp.test/pay/booking-1",
+      "2026-04-20T12:00:00.000Z"
     )
     expect(mocks.upsertPaymentLinkRecord).toHaveBeenCalledWith({
       preferenceId: "pref-1",
       bookingId: "booking-1",
       initPoint: "https://mp.test/pay/booking-1",
+      expiresAt: "2026-04-20T12:00:00.000Z",
     })
     expect(mocks.createPaymentLink).toHaveBeenCalledWith({
       bookingId: "booking-1",

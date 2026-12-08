@@ -140,6 +140,8 @@ export interface Booking {
   paymentId: string | null
   paymentLinkId: string | null
   paymentLinkUrl: string | null
+  /** ISO timestamp at which the current MercadoPago preference stops accepting payments. */
+  paymentLinkExpiresAt?: string | null
   disclaimerAccepted: boolean
   disclaimerAcceptedAt: string | null
   disclaimerVersion: string | null
@@ -174,9 +176,17 @@ export interface Review {
 export interface PaymentLink {
   preferenceId: string
   initPoint: string
+  /** ISO timestamp at which the preference stops accepting payments. */
+  expiresAt: string
 }
 
-export type PaymentLinkStatus = "pending" | "approved" | "rejected" | "refunded"
+export type PaymentLinkStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "refunded"
+  /** Replaced by a newer preference after the previous link expired. */
+  | "superseded"
 
 export interface PaymentLinkRecord {
   id: string
@@ -186,6 +196,7 @@ export interface PaymentLinkRecord {
   status: PaymentLinkStatus
   paymentId: string | null
   lastWebhookEventId: string | null
+  expiresAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -210,6 +221,7 @@ export type NotificationType =
   | "booking_in_progress"
   | "booking_completed"
   | "booking_cancelled"
+  | "booking_expired"
 
 export interface AppNotification {
   id: string

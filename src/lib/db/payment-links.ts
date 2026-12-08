@@ -13,7 +13,7 @@ function toIso(value: unknown): string {
 
 function docToPaymentLinkRecord(
   id: string,
-  data: FirebaseFirestore.DocumentData,
+  data: FirebaseFirestore.DocumentData
 ): PaymentLinkRecord {
   return {
     id,
@@ -23,6 +23,7 @@ function docToPaymentLinkRecord(
     status: data["status"] as PaymentLinkStatus,
     paymentId: (data["paymentId"] as string | null) ?? null,
     lastWebhookEventId: (data["lastWebhookEventId"] as string | null) ?? null,
+    expiresAt: toIso(data["expiresAt"]) || null,
     createdAt: toIso(data["createdAt"]),
     updatedAt: toIso(data["updatedAt"]),
   }
@@ -32,6 +33,7 @@ export async function upsertPaymentLinkRecord(input: {
   preferenceId: string
   bookingId: string
   initPoint: string
+  expiresAt?: string | null
 }): Promise<PaymentLinkRecord> {
   const now = new Date().toISOString()
   const data: Omit<PaymentLinkRecord, "id"> = {
@@ -41,12 +43,21 @@ export async function upsertPaymentLinkRecord(input: {
     status: "pending",
     paymentId: null,
     lastWebhookEventId: null,
+    expiresAt: input.expiresAt ?? null,
     createdAt: now,
     updatedAt: now,
   }
 
   await adminDb.collection(COLLECTION).doc(input.preferenceId).set(data, { merge: true })
   return { id: input.preferenceId, ...data }
+}
+
+export async function getPaymentLinkRecord(
+  preferenceId: string
+): Promise<PaymentLinkRecord | null> {
+  const doc = await adminDb.collection(COLLECTION).doc(preferenceId).get()
+  if (!doc.exists) return null
+  return docToPaymentLinkRecord(doc.id, doc.data()!)
 }
 
 export async function updatePaymentLinkStatus(input: {
@@ -65,8 +76,19 @@ export async function updatePaymentLinkStatus(input: {
         lastWebhookEventId: input.lastWebhookEventId ?? null,
         updatedAt: new Date().toISOString(),
       },
-      { merge: true },
+      { merge: true }
     )
+}
+
+/**
+ * Marks an older preference as replaced by a newer one.
+ * Keeps its payment data untouched so refunds and audits still resolve.
+ */
+export async function markPaymentLinkSuperseded(preferenceId: string): Promise<void> {
+  await adminDb
+    .collection(COLLECTION)
+    .doc(preferenceId)
+    .set({ status: "superseded", updatedAt: new Date().toISOString() }, { merge: true })
 }
 
 export async function getPaymentLinksByBookingId(bookingId: string): Promise<PaymentLinkRecord[]> {

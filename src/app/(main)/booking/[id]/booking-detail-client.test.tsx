@@ -60,6 +60,7 @@ function createBooking(overrides: Partial<Booking> = {}): Booking {
     paymentId: null,
     paymentLinkId: "pref-1",
     paymentLinkUrl: "https://mp.test/pay",
+    paymentLinkExpiresAt: "2099-04-19T16:00:00.000Z",
     disclaimerAccepted: false,
     disclaimerAcceptedAt: null,
     disclaimerVersion: null,
@@ -126,6 +127,42 @@ const scooterModel: ScooterModel = {
 describe("BookingDetailClient", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it("offers a fresh payment link when the previous one expired", () => {
+    render(
+      <BookingDetailClient
+        booking={createBooking({
+          paymentLinkExpiresAt: "2020-04-20T15:00:00.000Z",
+        })}
+        technician={technician}
+        service={service}
+        scooterModel={scooterModel}
+        role="user"
+        userId="user-1"
+        paymentReturnStatus="failure"
+      />
+    )
+
+    expect(screen.getAllByText("El link de pago venció").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Generar link nuevo").length).toBeGreaterThan(0)
+    expect(screen.queryByText("Reintentar pago")).toBeNull()
+  })
+
+  it("shows the payment link expiry while it is still valid", () => {
+    render(
+      <BookingDetailClient
+        booking={createBooking()}
+        technician={technician}
+        service={service}
+        scooterModel={scooterModel}
+        role="user"
+        userId="user-1"
+      />
+    )
+
+    expect(screen.getByText("Pagar ahora")).toBeTruthy()
+    expect(screen.getByText(/Link de pago válido hasta las/)).toBeTruthy()
   })
 
   it("syncs fresh booking props after a payment webhook confirmation", async () => {

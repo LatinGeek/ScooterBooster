@@ -26,7 +26,7 @@ interface BookingEmailProps {
 }
 
 export function BookingCreatedEmail(
-  props: BookingEmailProps & { serviceFee: string; technicianPrice: string },
+  props: BookingEmailProps & { serviceFee: string; technicianPrice: string }
 ) {
   return (
     <BaseEmail
@@ -129,6 +129,27 @@ export function BookingCancelledEmail(props: BookingEmailProps & { reason: strin
           { label: "Técnico", value: props.technicianName },
           { label: "Fecha", value: props.scheduledDate },
           { label: "Motivo", value: props.reason },
+        ]}
+      />
+    </BaseEmail>
+  )
+}
+
+export function BookingExpiredEmail(props: BookingEmailProps) {
+  return (
+    <BaseEmail
+      preview="Tu reserva venció sin completar el pago."
+      title="La reserva venció sin pago"
+      intro="El link de pago de Mercado Pago venció antes de completarse y liberamos el turno para que otra persona pueda usarlo. No se realizó ningún cobro. Si querés, podés reservar de nuevo cuando te sirva."
+      ctaLabel="Reservar de nuevo"
+      ctaHref={props.detailUrl}
+    >
+      <DetailList
+        items={[
+          { label: "Reserva", value: props.bookingId },
+          { label: "Servicio", value: props.serviceName },
+          { label: "Técnico", value: props.technicianName },
+          { label: "Fecha", value: props.scheduledDate },
         ]}
       />
     </BaseEmail>

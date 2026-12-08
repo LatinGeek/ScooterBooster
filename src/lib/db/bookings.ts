@@ -34,6 +34,7 @@ function docToBooking(id: string, data: FirebaseFirestore.DocumentData): Booking
     paymentId: (data["paymentId"] as string | null) ?? null,
     paymentLinkId: (data["paymentLinkId"] as string | null) ?? null,
     paymentLinkUrl: (data["paymentLinkUrl"] as string | null) ?? null,
+    paymentLinkExpiresAt: (data["paymentLinkExpiresAt"] as string | null) ?? null,
     disclaimerAccepted: Boolean(data["disclaimerAccepted"]),
     disclaimerAcceptedAt: data["disclaimerAcceptedAt"] ? toIso(data["disclaimerAcceptedAt"]) : null,
     disclaimerVersion: (data["disclaimerVersion"] as string | null) ?? null,
@@ -66,6 +67,15 @@ export async function getBookingsByTechnician(technicianId: string): Promise<Boo
 
 export async function getAllBookings(limit = 200): Promise<Booking[]> {
   const snap = await adminDb.collection(COLLECTION).orderBy("createdAt", "desc").limit(limit).get()
+  return snap.docs.map((doc) => docToBooking(doc.id, doc.data()))
+}
+
+/**
+ * Pending (unpaid) bookings, used by the expiry sweep.
+ * Avoids an orderBy so it only relies on the automatic single-field index.
+ */
+export async function getPendingBookings(limit = 200): Promise<Booking[]> {
+  const snap = await adminDb.collection(COLLECTION).where("status", "==", "pending").limit(limit).get()
   return snap.docs.map((doc) => docToBooking(doc.id, doc.data()))
 }
 
@@ -115,6 +125,7 @@ export async function createBooking(input: CreateBookingInput): Promise<Booking>
     paymentId: null,
     paymentLinkId: null,
     paymentLinkUrl: null,
+    paymentLinkExpiresAt: null,
     disclaimerAccepted: input.disclaimerAccepted,
     disclaimerAcceptedAt: input.disclaimerAcceptedAt ?? null,
     disclaimerVersion: input.disclaimerVersion ?? null,
@@ -154,10 +165,12 @@ export async function updateBookingPaymentLink(
   id: string,
   preferenceId: string,
   paymentLinkUrl: string,
+  paymentLinkExpiresAt?: string | null,
 ): Promise<void> {
   await adminDb.collection(COLLECTION).doc(id).update({
     paymentLinkId: preferenceId,
     paymentLinkUrl,
+    paymentLinkExpiresAt: paymentLinkExpiresAt ?? null,
     updatedAt: new Date().toISOString(),
   })
 }

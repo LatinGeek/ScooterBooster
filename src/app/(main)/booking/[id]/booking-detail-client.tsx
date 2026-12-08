@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -107,6 +107,24 @@ function formatDate(iso: string) {
   }).format(new Date(iso))
 }
 
+function formatTime(iso: string) {
+  return new Intl.DateTimeFormat("es-UY", {
+    timeStyle: "short",
+    timeZone: BOOKING_TIME_ZONE,
+  }).format(new Date(iso))
+}
+
+function getPaymentLinkExpiry(booking: Booking): number | null {
+  if (!booking.paymentLinkExpiresAt) return null
+  const parsed = Date.parse(booking.paymentLinkExpiresAt)
+  return Number.isNaN(parsed) ? null : parsed
+}
+
+function isPaymentLinkExpired(booking: Booking, now = Date.now()): boolean {
+  const expiresAt = getPaymentLinkExpiry(booking)
+  return expiresAt !== null && expiresAt <= now
+}
+
 function isPastScheduledDate(booking: Booking) {
   const scheduledAt = new Date(booking.scheduledDate).getTime()
   if (Number.isNaN(scheduledAt)) return false
@@ -124,7 +142,11 @@ function getPaymentBadge(booking: Booking) {
 }
 
 function getTimelineStepState(target: BookingStatus, booking: Booking) {
-  if (booking.status === "cancelled_by_user" || booking.status === "cancelled_by_technician" || booking.status === "expired") {
+  if (
+    booking.status === "cancelled_by_user" ||
+    booking.status === "cancelled_by_technician" ||
+    booking.status === "expired"
+  ) {
     return "upcoming" as const
   }
 
@@ -148,6 +170,13 @@ function getBookingGuidance(booking: Booking, paymentReturnStatus?: string) {
       return {
         title: "La reserva ya venció",
         body: "La fecha agendada ya pasó sin pago confirmado. Esta reserva quedó solo como registro y ya no puede generar un nuevo link de pago.",
+      }
+    }
+
+    if (isPaymentLinkExpired(booking)) {
+      return {
+        title: "El link de pago venció",
+        body: "El link de Mercado Pago ya no acepta pagos, pero tu reserva sigue creada. Generá uno nuevo desde acá abajo y completá el pago de la reserva online: el turno se mantiene reservado mientras tanto.",
       }
     }
 
@@ -187,11 +216,17 @@ function getBookingGuidance(booking: Booking, paymentReturnStatus?: string) {
 function PaymentReturnBanner({
   booking,
   status,
+  linkExpired,
   onRefresh,
+  onInitiatePayment,
+  initiatingPayment,
 }: {
   booking: Booking
   status?: string
+  linkExpired: boolean
   onRefresh: () => void
+  onInitiatePayment: () => void
+  initiatingPayment: boolean
 }) {
   const showPendingSync = status === "success" && booking.paymentStatus !== "paid"
 
@@ -205,7 +240,8 @@ function PaymentReturnBanner({
           <div>
             <p className="font-semibold text-[#065f46]">Pago acreditado y reserva confirmada</p>
             <p className="mt-1 text-sm text-[#047857]">
-              Ya quedó registrado en ScooterBooster. Más abajo tenés el contacto del técnico para coordinar el servicio y su pago directo.
+              Ya quedó registrado en ScooterBooster. Más abajo tenés el contacto del técnico para
+              coordinar el servicio y su pago directo.
             </p>
           </div>
         </div>
@@ -221,21 +257,28 @@ function PaymentReturnBanner({
           <div className="flex-1">
             <p className="font-semibold text-amber-800">Pago en revisión</p>
             <p className="mt-1 text-sm text-amber-700">
-              Mercado Pago todavía puede tardar un poco en terminar la confirmación. Vamos a revisar el estado automáticamente durante los próximos segundos y también podés refrescar manualmente.
+              Mercado Pago todavía puede tardar un poco en terminar la confirmación. Vamos a revisar
+              el estado automáticamente durante los próximos segundos y también podés refrescar
+              manualmente.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={onRefresh}>
                 <RefreshCw className="h-4 w-4" />
                 Actualizar estado
               </Button>
-              {booking.paymentLinkUrl ? (
-                <Button type="button" size="sm" asChild>
-                  <a href={booking.paymentLinkUrl} target="_blank" rel="noopener noreferrer">
-                    <CreditCard className="h-4 w-4" />
-                    Volver a Mercado Pago
-                  </a>
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                onClick={onInitiatePayment}
+                disabled={initiatingPayment}
+              >
+                {initiatingPayment ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CreditCard className="h-4 w-4" />
+                )}
+                {linkExpired ? "Generar link nuevo" : "Volver a Mercado Pago"}
+              </Button>
             </div>
           </div>
         </div>
@@ -249,19 +292,28 @@ function PaymentReturnBanner({
         <div className="flex items-start gap-3">
           <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
           <div className="flex-1">
-            <p className="font-semibold text-red-700">El pago no se pudo completar</p>
+            <p className="font-semibold text-red-700">
+              {linkExpired ? "El link de pago venció" : "El pago no se pudo completar"}
+            </p>
             <p className="mt-1 text-sm text-red-600">
-              La reserva sigue creada pero sin confirmar. Podés reintentar el pago de la reserva online desde este mismo detalle cuando quieras.
+              {linkExpired
+                ? "Mercado Pago ya no acepta pagos con ese link, pero tu reserva sigue creada. Generá un link nuevo y completá el pago de la reserva online."
+                : "La reserva sigue creada pero sin confirmar. Podés reintentar el pago de la reserva online desde este mismo detalle cuando quieras."}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {booking.paymentLinkUrl ? (
-                <Button type="button" size="sm" asChild>
-                  <a href={booking.paymentLinkUrl} target="_blank" rel="noopener noreferrer">
-                    <CreditCard className="h-4 w-4" />
-                    Reintentar pago
-                  </a>
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                onClick={onInitiatePayment}
+                disabled={initiatingPayment}
+              >
+                {initiatingPayment ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CreditCard className="h-4 w-4" />
+                )}
+                {linkExpired ? "Generar link nuevo" : "Reintentar pago"}
+              </Button>
               <Button type="button" variant="outline" size="sm" onClick={onRefresh}>
                 <RefreshCw className="h-4 w-4" />
                 Revisar estado actual
@@ -277,14 +329,20 @@ function PaymentReturnBanner({
 }
 
 function BookingTimeline({ booking }: { booking: Booking }) {
-  const isClosed = ["cancelled_by_user", "cancelled_by_technician", "expired"].includes(booking.status)
+  const isClosed = ["cancelled_by_user", "cancelled_by_technician", "expired"].includes(
+    booking.status
+  )
 
   if (isClosed) {
     return (
       <div className="rounded-2xl border border-[#e5e7eb] bg-white p-4">
         <p className="text-sm font-semibold text-[#111827]">Estado final</p>
         <p className="mt-1 text-sm text-[#6b7280]">
-          Esta reserva quedó cerrada en estado <span className="font-medium text-[#111827]">{STATUS_CONFIG[booking.status].label.toLowerCase()}</span>.
+          Esta reserva quedó cerrada en estado{" "}
+          <span className="font-medium text-[#111827]">
+            {STATUS_CONFIG[booking.status].label.toLowerCase()}
+          </span>
+          .
         </p>
       </div>
     )
@@ -308,13 +366,15 @@ function BookingTimeline({ booking }: { booking: Booking }) {
               }`}
             >
               <div className="flex items-center gap-2">
-                <span className={`h-2.5 w-2.5 rounded-full ${
-                  state === "done"
-                    ? "bg-[#10b981]"
-                    : state === "current"
-                      ? "bg-[#2563eb]"
-                      : "bg-[#cbd5e1]"
-                }`} />
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    state === "done"
+                      ? "bg-[#10b981]"
+                      : state === "current"
+                        ? "bg-[#2563eb]"
+                        : "bg-[#cbd5e1]"
+                  }`}
+                />
                 <p className="font-semibold text-[#111827]">{step.label}</p>
               </div>
               <p className="mt-2 text-xs text-[#6b7280]">
@@ -335,12 +395,14 @@ function BookingTimeline({ booking }: { booking: Booking }) {
 function ActionBar({
   booking,
   role,
+  linkExpired,
   onStatusChange,
   onInitiatePayment,
   initiatingPayment,
 }: {
   booking: Booking
   role: string
+  linkExpired: boolean
   onStatusChange: (status: BookingStatus) => Promise<void>
   onInitiatePayment: () => Promise<void>
   initiatingPayment: boolean
@@ -359,22 +421,18 @@ function ActionBar({
   if (status === "pending") {
     return (
       <div className="flex flex-wrap gap-3">
-        {booking.paymentLinkUrl && !isPastPending && (
-          <Button asChild>
-            <a href={booking.paymentLinkUrl} target="_blank" rel="noopener noreferrer">
-              <CreditCard className="h-4 w-4" />
-              Pagar ahora
-            </a>
-          </Button>
-        )}
-        {!booking.paymentLinkUrl && !isPastPending && (
+        {!isPastPending && (
           <Button onClick={() => onInitiatePayment()} disabled={initiatingPayment}>
             {initiatingPayment ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <CreditCard className="h-4 w-4" />
             )}
-            Generar link de pago
+            {linkExpired
+              ? "Generar link nuevo"
+              : booking.paymentLinkUrl
+                ? "Pagar ahora"
+                : "Generar link de pago"}
           </Button>
         )}
         {role === "user" && (
@@ -462,9 +520,11 @@ export function BookingDetailClient({
   const statusCfg = STATUS_CONFIG[booking.status]
   const StatusIcon = statusCfg.icon
   const paymentBadge = getPaymentBadge(booking)
+  const linkExpired = isPaymentLinkExpired(booking)
+  const linkExpiresAt = getPaymentLinkExpiry(booking)
   const guidance = useMemo(
     () => getBookingGuidance(booking, paymentReturnStatus),
-    [booking, paymentReturnStatus],
+    [booking, paymentReturnStatus]
   )
   const shouldAutoRefreshPayment =
     (paymentReturnStatus === "success" || paymentReturnStatus === "pending") &&
@@ -475,7 +535,8 @@ export function BookingDetailClient({
     !!service &&
     !!scooterModel &&
     ["confirmed", "in_progress", "completed"].includes(booking.status)
-  const canOpenReviewDialog = role === "user" && !!technician && !reviewSubmitted && canUserReviewBooking(booking)
+  const canOpenReviewDialog =
+    role === "user" && !!technician && !reviewSubmitted && canUserReviewBooking(booking)
 
   useEffect(() => {
     setBooking(initialBooking)
@@ -543,7 +604,7 @@ export function BookingDetailClient({
       })
       const json = (await res.json()) as {
         success: boolean
-        data?: { initPoint: string; preferenceId: string }
+        data?: { initPoint: string; preferenceId: string; expiresAt?: string | null }
         error?: string
       }
 
@@ -552,14 +613,17 @@ export function BookingDetailClient({
         return
       }
 
+      const { initPoint, preferenceId, expiresAt } = json.data
+
       setBooking((current) => ({
         ...current,
-        paymentLinkId: json.data?.preferenceId ?? current.paymentLinkId,
-        paymentLinkUrl: json.data?.initPoint ?? current.paymentLinkUrl,
+        paymentLinkId: preferenceId ?? current.paymentLinkId,
+        paymentLinkUrl: initPoint ?? current.paymentLinkUrl,
+        paymentLinkExpiresAt: expiresAt ?? current.paymentLinkExpiresAt ?? null,
       }))
 
-      window.open(json.data.initPoint, "_blank", "noopener,noreferrer")
-      router.refresh()
+      // Same-tab navigation: after an await, window.open is blocked by mobile browsers.
+      window.location.assign(initPoint)
     } catch {
       setError("No se pudo generar el link de pago.")
     } finally {
@@ -575,7 +639,7 @@ export function BookingDetailClient({
           scooterModel: scooterModel?.name ?? "Scooter",
           service: service?.name ?? "Servicio",
           bookingDateTime: booking.scheduledDate,
-        }),
+        })
       )
     : null
 
@@ -608,14 +672,25 @@ export function BookingDetailClient({
             <h1 className="text-2xl font-bold text-[#111827]">Detalle de reserva</h1>
             <p className="mt-0.5 text-sm text-[#9ca3af]">#{booking.id.slice(0, 8).toUpperCase()}</p>
           </div>
-          <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold ${statusCfg.bg} ${statusCfg.color}`}>
+          <div
+            className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold ${statusCfg.bg} ${statusCfg.color}`}
+          >
             <StatusIcon className="h-4 w-4" />
             {statusCfg.label}
           </div>
         </div>
       </div>
 
-      <PaymentReturnBanner booking={booking} status={paymentReturnStatus} onRefresh={() => router.refresh()} />
+      <PaymentReturnBanner
+        booking={booking}
+        status={paymentReturnStatus}
+        linkExpired={linkExpired}
+        onRefresh={() => router.refresh()}
+        onInitiatePayment={() => {
+          void handleInitiatePayment()
+        }}
+        initiatingPayment={initiatingPayment}
+      />
 
       <div className="mb-6 rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -623,6 +698,11 @@ export function BookingDetailClient({
             <p className="text-sm font-semibold text-[#111827]">Qué sigue ahora</p>
             <h2 className="mt-2 text-xl font-bold text-[#111827]">{guidance.title}</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6b7280]">{guidance.body}</p>
+            {booking.status === "pending" && !linkExpired && booking.paymentLinkExpiresAt ? (
+              <p className="mt-2 text-xs font-semibold text-amber-700">
+                Link de pago válido hasta las {formatTime(booking.paymentLinkExpiresAt)}
+              </p>
+            ) : null}
           </div>
           <span className={`rounded-full px-3 py-1 text-xs font-semibold ${paymentBadge.tone}`}>
             {paymentBadge.label}
@@ -647,10 +727,18 @@ export function BookingDetailClient({
 
       <div className="divide-y divide-[#e5e7eb] rounded-xl border border-[#e5e7eb] bg-white">
         {scooterModel && (
-          <DetailRow icon={<Bike className="h-4 w-4 text-[#10b981]" />} label="Scooter" value={scooterModel.name} />
+          <DetailRow
+            icon={<Bike className="h-4 w-4 text-[#10b981]" />}
+            label="Scooter"
+            value={scooterModel.name}
+          />
         )}
         {service && (
-          <DetailRow icon={<Wrench className="h-4 w-4 text-[#10b981]" />} label="Servicio" value={service.name} />
+          <DetailRow
+            icon={<Wrench className="h-4 w-4 text-[#10b981]" />}
+            label="Servicio"
+            value={service.name}
+          />
         )}
         {technician && (
           <DetailRow
@@ -666,11 +754,17 @@ export function BookingDetailClient({
           value={formatDate(booking.scheduledDate)}
         />
         {booking.notes && (
-          <DetailRow icon={<AlertCircle className="h-4 w-4 text-[#10b981]" />} label="Notas" value={booking.notes} />
+          <DetailRow
+            icon={<AlertCircle className="h-4 w-4 text-[#10b981]" />}
+            label="Notas"
+            value={booking.notes}
+          />
         )}
 
         <div className="px-4 py-4">
-          <p className="mb-3 text-xs font-semibold tracking-wider text-[#9ca3af] uppercase">Precio</p>
+          <p className="mb-3 text-xs font-semibold tracking-wider text-[#9ca3af] uppercase">
+            Precio
+          </p>
           <div className="space-y-1.5 text-sm">
             <div className="flex justify-between text-[#6b7280]">
               <span>Pago al técnico</span>
@@ -695,7 +789,9 @@ export function BookingDetailClient({
           <div className="flex items-center gap-2 text-sm">
             <CreditCard className="h-4 w-4 text-[#10b981]" />
             <span className="text-[#6b7280]">Estado de la reserva online:</span>
-            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${paymentBadge.tone}`}>{paymentBadge.label}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${paymentBadge.tone}`}>
+              {paymentBadge.label}
+            </span>
           </div>
         </div>
       </div>
@@ -710,6 +806,7 @@ export function BookingDetailClient({
         <ActionBar
           booking={booking}
           role={role}
+          linkExpired={linkExpired}
           onStatusChange={handleStatusChange}
           onInitiatePayment={handleInitiatePayment}
           initiatingPayment={initiatingPayment}
@@ -717,7 +814,9 @@ export function BookingDetailClient({
         {canOpenReviewDialog ? (
           <Button variant="outline" onClick={() => setReviewDialogOpen(true)}>
             <Star className="h-4 w-4 text-[#f59e0b]" />
-            {booking.status === "completed" ? "Dejar reseña" : "Marcar como completada y dejar reseña"}
+            {booking.status === "completed"
+              ? "Dejar reseña"
+              : "Marcar como completada y dejar reseña"}
           </Button>
         ) : null}
       </div>

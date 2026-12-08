@@ -1,13 +1,18 @@
 import { NextRequest } from "next/server"
 import { z } from "zod"
 import { ok, withErrorHandling } from "@/lib/api-response"
-import { getBookingById, updateBookingPaymentLink } from "@/lib/db/bookings"
-import { upsertPaymentLinkRecord } from "@/lib/db/payment-links"
-import { getModelById } from "@/lib/db/models"
-import { getServiceById } from "@/lib/db/services"
-import { AppError, AuthError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors"
+import { addAuditLogEntry } from "@/lib/db/audit-log"
+import { getBookingById } from "@/lib/db/bookings"
+import {
+  AppError,
+  AuthError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+  isAppError,
+} from "@/lib/errors"
 import logger from "@/lib/logger"
-import { createPaymentLink } from "@/lib/mercadopago"
+import { createBookingPaymentLink, isPaymentLinkExpired } from "@/lib/booking-payment-links"
 import { enforceRateLimit } from "@/lib/ratelimit"
 import { assertTrustedOrigin } from "@/lib/security"
 import { getSession } from "@/lib/session"
@@ -26,8 +31,11 @@ function isPastScheduledDate(iso: string): boolean {
 
 /**
  * POST /api/payments/initiate
- * Creates or reuses a Mercado Pago Checkout Pro preference for a pending booking.
- * Returns { initPoint } - the URL to redirect the user to.
+ * Returns a payable MercadoPago Checkout Pro URL for a pending booking.
+ *
+ * Reuses the stored preference only while it is still payable. Once it expires
+ * (MercadoPago preferences have a hard `expiration_date_to`) a fresh preference
+ * is created and the previous one is archived as `superseded`.
  */
 export const POST = withErrorHandling(async (req: NextRequest) => {
   assertTrustedOrigin(req)
@@ -58,45 +66,31 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
   }
 
   if (booking.paymentLinkId && booking.paymentLinkUrl) {
+    const expired = await isPaymentLinkExpired(booking)
+    if (!expired) {
+      logger.info(
+        { bookingId, preferenceId: booking.paymentLinkId },
+        "Reusing existing payment preference"
+      )
+      return ok({
+        initPoint: booking.paymentLinkUrl,
+        preferenceId: booking.paymentLinkId,
+        expiresAt: booking.paymentLinkExpiresAt ?? null,
+      })
+    }
+
     logger.info(
       { bookingId, preferenceId: booking.paymentLinkId },
-      "Reusing existing payment preference"
+      "Stored payment preference expired - regenerating"
     )
-    return ok({
-      initPoint: booking.paymentLinkUrl,
-      preferenceId: booking.paymentLinkId,
-    })
   }
 
-  const [service, scooterModel] = await Promise.all([
-    getServiceById(booking.serviceId),
-    getModelById(booking.scooterModelId),
-  ])
-
-  if (!service || !scooterModel) {
-    throw new NotFoundError("Datos de reserva incompletos")
-  }
-
-  let preferenceId: string
-  let initPoint: string
-
+  const previousPreferenceId = booking.paymentLinkId
+  let link
   try {
-    const paymentLink = await createPaymentLink({
-      bookingId: booking.id,
-      serviceName: service.name,
-      scooterModelName: scooterModel.name,
-      serviceFee: booking.serviceFee,
-    })
-    preferenceId = paymentLink.preferenceId
-    initPoint = paymentLink.initPoint
-
-    await updateBookingPaymentLink(booking.id, preferenceId, initPoint)
-    await upsertPaymentLinkRecord({
-      preferenceId,
-      bookingId: booking.id,
-      initPoint,
-    })
+    link = await createBookingPaymentLink(booking)
   } catch (err) {
+    if (isAppError(err)) throw err
     logger.error({ bookingId, err }, "Failed to create payment preference")
     throw new AppError(
       "Failed to create payment preference",
@@ -105,7 +99,23 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
     )
   }
 
-  logger.info({ bookingId, preferenceId }, "Payment preference created")
+  if (previousPreferenceId) {
+    await addAuditLogEntry({
+      action: "payment_link_regenerated",
+      actorUid: session.uid,
+      targetType: "booking",
+      targetId: booking.id,
+      metadata: {
+        previousPreferenceId,
+        preferenceId: link.preferenceId,
+        expiresAt: link.expiresAt,
+      },
+    }).catch((err: unknown) => {
+      logger.warn({ bookingId, err }, "Failed to record payment link regeneration")
+    })
+  }
 
-  return ok({ initPoint, preferenceId })
+  logger.info({ bookingId, preferenceId: link.preferenceId }, "Payment preference created")
+
+  return ok(link)
 })

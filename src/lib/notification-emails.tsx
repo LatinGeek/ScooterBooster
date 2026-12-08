@@ -4,6 +4,7 @@ import {
   BookingCompletedEmail,
   BookingConfirmedEmail,
   BookingCreatedEmail,
+  BookingExpiredEmail,
   BookingReminderEmail,
   TechnicianApprovedEmail,
   TechnicianRejectedEmail,
@@ -23,7 +24,7 @@ interface BookingEmailBase {
 }
 
 export async function sendBookingCreatedEmail(
-  input: BookingEmailBase & { serviceFee: string; technicianPrice: string },
+  input: BookingEmailBase & { serviceFee: string; technicianPrice: string }
 ) {
   return sendEmail({
     to: input.to,
@@ -68,9 +69,7 @@ export async function sendBookingCompletedEmail(input: BookingEmailBase) {
   })
 }
 
-export async function sendBookingCancelledEmail(
-  input: BookingEmailBase & { reason: string },
-) {
+export async function sendBookingCancelledEmail(input: BookingEmailBase & { reason: string }) {
   return sendEmail({
     to: input.to,
     subject: "Tu reserva fue cancelada",
@@ -82,10 +81,18 @@ export async function sendBookingCancelledEmail(
   })
 }
 
-export async function sendTechnicianApprovedEmail(input: {
-  to: string
-  technicianName: string
-}) {
+export async function sendBookingExpiredEmail(input: BookingEmailBase) {
+  return sendEmail({
+    to: input.to,
+    subject: "Tu reserva venció sin completar el pago",
+    react: React.createElement(BookingExpiredEmail, {
+      ...input,
+      detailUrl: `${appUrl()}/booking/${input.bookingId}`,
+    }),
+  })
+}
+
+export async function sendTechnicianApprovedEmail(input: { to: string; technicianName: string }) {
   return sendEmail({
     to: input.to,
     subject: "Tu perfil técnico fue aprobado",

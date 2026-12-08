@@ -50,10 +50,8 @@ describe("createPaymentLink", () => {
     })
     const after = Date.now()
 
-    expect(result).toEqual({
-      preferenceId: "pref-123",
-      initPoint: "https://mp.test/pay/pref-123",
-    })
+    expect(result.preferenceId).toBe("pref-123")
+    expect(result.initPoint).toBe("https://mp.test/pay/pref-123")
     expect(mocks.mercadoPagoConfig).toHaveBeenCalledWith({ accessToken: "test-token" })
     expect(mocks.preferenceCreate).toHaveBeenCalledTimes(1)
 
@@ -79,6 +77,39 @@ describe("createPaymentLink", () => {
     const expiresAt = new Date(createArg.body.expiration_date_to).getTime()
     expect(expiresAt).toBeGreaterThanOrEqual(before + 60 * 60 * 1000)
     expect(expiresAt).toBeLessThanOrEqual(after + 60 * 60 * 1000 + 1000)
+    expect(result.expiresAt).toBe(createArg.body.expiration_date_to)
+  })
+
+  it("honours MERCADOPAGO_PREFERENCE_TTL_MINUTES and clamps it to a sane range", async () => {
+    mocks.preferenceCreate.mockResolvedValue({
+      id: "pref-ttl",
+      init_point: "https://mp.test/pay/pref-ttl",
+    })
+
+    process.env.MERCADOPAGO_PREFERENCE_TTL_MINUTES = "180"
+    const before = Date.now()
+    const result = await createPaymentLink({
+      bookingId: "booking-ttl",
+      serviceName: "Firmware",
+      scooterModelName: "Xiaomi 1S",
+      serviceFee: 100,
+    })
+
+    const expiresAt = new Date(result.expiresAt).getTime()
+    expect(expiresAt).toBeGreaterThanOrEqual(before + 180 * 60 * 1000)
+
+    process.env.MERCADOPAGO_PREFERENCE_TTL_MINUTES = "1"
+    const clamped = await createPaymentLink({
+      bookingId: "booking-ttl",
+      serviceName: "Firmware",
+      scooterModelName: "Xiaomi 1S",
+      serviceFee: 100,
+    })
+    expect(new Date(clamped.expiresAt).getTime()).toBeGreaterThanOrEqual(
+      Date.now() + 10 * 60 * 1000 - 1000,
+    )
+
+    delete process.env.MERCADOPAGO_PREFERENCE_TTL_MINUTES
   })
 
   it("preserves the private guest token in all Mercado Pago return urls", async () => {

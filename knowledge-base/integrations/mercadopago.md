@@ -129,4 +129,33 @@ export async function POST(request: NextRequest) {
 MERCADOPAGO_ACCESS_TOKEN=APP_USR-xxxx     # Server-side secret
 MERCADOPAGO_PUBLIC_KEY=APP_USR-xxxx       # Client-side public
 NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY=APP_USR-xxxx  # Exposed to client
+MERCADOPAGO_PREFERENCE_TTL_MINUTES=60     # Link validity (clamped 10..1440)
 ```
+
+## Payment Link Expiration (important)
+
+Checkout Pro preferences carry a hard `expiration_date_to` (`expires: true`). Once
+that moment passes, the `init_point` keeps existing but **Checkout Pro refuses the
+payment** with "Lo que querías pagar ya no se encuentra disponible". MercadoPago
+**does not send a webhook** when a preference expires, so the platform has to track
+the deadline itself.
+
+How the app handles it:
+
+- `createPaymentLink()` returns `{ preferenceId, initPoint, expiresAt }` and the
+  booking stores `paymentLinkExpiresAt` (plus the same value on the `paymentLinks`
+  record).
+- `POST /api/payments/initiate` reuses the stored link only while it is still
+  payable (2 min safety margin). Otherwise it creates a new preference, marks the
+  old `paymentLinks` record as `superseded`, and stores the new link.
+- Bookings created before `paymentLinkExpiresAt` existed fall back to the
+  `paymentLinks.createdAt` + TTL.
+- `POST /api/admin/bookings/[id]/payment-link` lets support regenerate and copy a
+  link without touching Firestore.
+- `/api/cron/expire-pending-bookings` (every 15 min) marks unpaid bookings as
+  `expired` once the link expired + 15 min grace, which releases the technician
+  slot. It first checks MercadoPago: an `approved` payment is synchronized instead,
+  and a `pending`/`in_process`/`authorized` payment skips the booking.
+
+Never extend the TTL without also keeping the expiry sweep: an unpaid booking
+blocks the technician slot for as long as its link is valid.

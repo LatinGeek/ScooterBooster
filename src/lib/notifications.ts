@@ -60,6 +60,12 @@ function buildBookingStatusCopy(status: BookingStatus): {
         title: "Reserva cancelada",
         body: "La reserva fue cancelada y ya actualizamos su estado en ScooterBooster.",
       }
+    case "expired":
+      return {
+        type: "booking_expired",
+        title: "Reserva vencida sin pago",
+        body: "El link de pago venció sin completarse y liberamos el turno. No se realizó ningún cobro: si querés, podés reservar de nuevo.",
+      }
     default:
       return null
   }
@@ -77,8 +83,10 @@ export async function notify(event: NotificationEvent) {
           style: "currency",
           currency: "UYU",
           maximumFractionDigits: 0,
-        },
-      ).format(event.serviceFee)} para confirmar tu turno. El pago del servicio al técnico se coordina por fuera de ScooterBooster.`,
+        }
+      ).format(
+        event.serviceFee
+      )} para confirmar tu turno. El pago del servicio al técnico se coordina por fuera de ScooterBooster.`,
       href: `/booking/${event.bookingId}`,
     })
     return
@@ -106,4 +114,3 @@ export async function notify(event: NotificationEvent) {
     href: `/booking/${event.bookingId}`,
   })
 }
-

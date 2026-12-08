@@ -145,18 +145,19 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
   let paymentLinkUrl: string | null = null
   if (hasMercadoPagoSelectedAccessToken() || process.env.E2E_MOCK_MERCADOPAGO === "1") {
     try {
-      const { preferenceId, initPoint } = await createPaymentLink({
+      const { preferenceId, initPoint, expiresAt } = await createPaymentLink({
         bookingId: booking.id,
         serviceName: service.name,
         scooterModelName: scooterModel.name,
         serviceFee: booking.serviceFee,
         ...(guestAccessToken ? { guestAccessToken } : {}),
       })
-      await updateBookingPaymentLink(booking.id, preferenceId, initPoint)
+      await updateBookingPaymentLink(booking.id, preferenceId, initPoint, expiresAt)
       await upsertPaymentLinkRecord({
         preferenceId,
         bookingId: booking.id,
         initPoint,
+        expiresAt,
       })
       paymentLinkUrl = initPoint
       logger.info({ bookingId: booking.id, preferenceId }, "MercadoPago preference created")
