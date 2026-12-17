@@ -1,6 +1,7 @@
-/** Copy the Xiaomi 6 base's speed-limit pricing to Xiaomi models.
- * Preview: npx tsx scripts/enable-xiaomi-speed-limit.ts xiaomi-6-lite
+/** Copy a source Xiaomi model's speed-limit pricing to Xiaomi models.
+ * Preview: npx tsx scripts/enable-xiaomi-speed-limit.ts xiaomi-6-max --source xiaomi-6-ultra
  * Apply: add --apply. Only explicitly named models are updated.
+ * Source defaults to xiaomi-6-standard; use --source to copy price and fee from another model.
  * Targets missing from Firestore are created only when they exist in the catalog below.
  * Production caches technician lists (tag "technicians", 5 min): run
  * `npx vercel cache invalidate --tag technicians` if the change must show up immediately.
@@ -23,7 +24,6 @@ initializeApp({
   }),
 })
 const db = getFirestore()
-const sourceId = "xiaomi-6-standard"
 const serviceId = "speed-limit"
 const catalogModels = [XIAOMI_ESSENTIAL, XIAOMI_6_ULTRA]
 type CatalogModel = (typeof catalogModels)[number]
@@ -31,9 +31,29 @@ const creatableModels = new Map<string, CatalogModel>(
   catalogModels.map((model) => [model.id, model] as const)
 )
 
+function parseArgs(argv: string[]) {
+  const args = argv.filter((arg) => arg !== "--apply")
+  const sourceFlagIndex = args.indexOf("--source")
+  let sourceId = "xiaomi-6-standard"
+  if (sourceFlagIndex !== -1) {
+    sourceId = args[sourceFlagIndex + 1] ?? ""
+    if (!sourceId || sourceId.startsWith("--")) {
+      throw new Error("--source requires a Xiaomi model ID")
+    }
+    args.splice(sourceFlagIndex, 2)
+  }
+  return {
+    apply: argv.includes("--apply"),
+    sourceId,
+    targetIds: [...new Set(args)],
+  }
+}
+
 async function main() {
-  const apply = process.argv.includes("--apply")
-  const targetIds = [...new Set(process.argv.slice(2).filter((arg) => arg !== "--apply"))]
+  const { apply, sourceId, targetIds } = parseArgs(process.argv.slice(2))
+  if (!sourceId.startsWith("xiaomi-")) {
+    throw new Error("Source must be a Xiaomi model ID")
+  }
   if (!targetIds.length || targetIds.some((id) => !id.startsWith("xiaomi-") || id === sourceId)) {
     throw new Error("Specify Xiaomi model IDs (existing or catalog-backed) other than the source")
   }

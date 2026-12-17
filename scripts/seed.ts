@@ -573,7 +573,7 @@ async function seedModels() {
       slug: "xiaomi-scooter-6-max",
       imageURL: `${imageBasePath}/xiaomi-scooter-6-max${imageSuffix}.png`,
       specs: { maxSpeed: 25, range: 70, battery: "468 Wh", motor: "450W", weight: 29.7 },
-      compatibleServices: SERVICES_EXCEPT_SPEED_LIMIT,
+      compatibleServices: ALL_SERVICES,
       bookingFeeAmount: 500,
       isActive: true,
       createdAt: now,
@@ -1078,6 +1078,7 @@ async function seedDemoTechnicians() {
         }
         speedLimitPricing["xiaomi-6-lite"] = { ...speedLimitPricing["xiaomi-6-standard"] }
         speedLimitPricing["xiaomi-6-essential"] = { ...speedLimitPricing["xiaomi-6-standard"] }
+        speedLimitPricing["xiaomi-6-max"] = { ...speedLimitPricing["xiaomi-6-standard"] }
 
         return pricingMatrix
       })(),
