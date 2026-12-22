@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest"
 import {
   getInspectionPricing,
+  getInspectionTotalPrice,
   INSPECTION_PRICE,
   INSPECTION_SERVICE,
   INSPECTION_SERVICE_ID,
-  isFullPaymentBooking,
-  isFullPaymentService,
   isInspectionBooking,
+  isInspectionServiceBooking,
   isInspectionServiceId,
   isUnlistedModelId,
   UNLISTED_MODEL_ID,
@@ -32,13 +32,21 @@ describe("inspection-service", () => {
     })
   })
 
-  it("prices the inspection fully online with no balance for the technician", () => {
+  it("prices the inspection fee online and adds the technician markup separately", () => {
     expect(getInspectionPricing()).toEqual({
       basePrice: 0,
       serviceFee: 350,
       totalPrice: 350,
       feeAmount: 350,
     })
+    expect(getInspectionPricing(150)).toEqual({
+      basePrice: 150,
+      serviceFee: 350,
+      totalPrice: 500,
+      feeAmount: 350,
+    })
+    expect(getInspectionTotalPrice(150)).toBe(500)
+    expect(getInspectionTotalPrice(-50)).toBe(350)
   })
 
   it("only accepts the inspection service paired with the unlisted model", () => {
@@ -47,8 +55,7 @@ describe("inspection-service", () => {
     expect(isInspectionBooking("maintenance", UNLISTED_MODEL_ID)).toBe(false)
     expect(isInspectionServiceId(INSPECTION_SERVICE_ID)).toBe(true)
     expect(isUnlistedModelId(UNLISTED_MODEL_ID)).toBe(true)
-    expect(isFullPaymentService(INSPECTION_SERVICE)).toBe(true)
-    expect(isFullPaymentBooking({ serviceId: INSPECTION_SERVICE_ID })).toBe(true)
-    expect(isFullPaymentBooking({ serviceId: "maintenance" })).toBe(false)
+    expect(isInspectionServiceBooking({ serviceId: INSPECTION_SERVICE_ID })).toBe(true)
+    expect(isInspectionServiceBooking({ serviceId: "maintenance" })).toBe(false)
   })
 })

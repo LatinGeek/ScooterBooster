@@ -8,7 +8,8 @@ type NotificationEvent =
       bookingId: string
       serviceName: string
       serviceFee: number
-      fullPayment?: boolean
+      inspection?: boolean
+      technicianPrice?: number
     }
   | {
       type: "bookingReminder"
@@ -74,8 +75,15 @@ function buildBookingStatusCopy(status: BookingStatus): {
 
 export async function notify(event: NotificationEvent) {
   if (event.type === "bookingCreated") {
-    const paymentCopy = event.fullPayment
-      ? "El pago es total: no tenés saldo pendiente con el técnico."
+    const technicianPrice = event.technicianPrice ?? 0
+    const paymentCopy = event.inspection
+      ? technicianPrice > 0
+        ? `El mark-up de ${new Intl.NumberFormat("es-UY", {
+            style: "currency",
+            currency: "UYU",
+            maximumFractionDigits: 0,
+          }).format(technicianPrice)} se le paga directamente al técnico por fuera de ScooterBooster.`
+        : "El pago de la inspección es total: no tenés saldo pendiente con el técnico."
       : "El pago del servicio al técnico se coordina por fuera de ScooterBooster."
 
     await createUserNotification({

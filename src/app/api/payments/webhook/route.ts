@@ -6,7 +6,7 @@ import { getServiceById } from "@/lib/db/services"
 import { getUserById } from "@/lib/db/users"
 import { addAuditLogEntry } from "@/lib/db/audit-log"
 import { adminDb } from "@/lib/firebase-admin"
-import { isFullPaymentBooking } from "@/lib/inspection-service"
+import { isInspectionServiceBooking } from "@/lib/inspection-service"
 import logger from "@/lib/logger"
 import { syncMercadoPagoPayment } from "@/lib/mercadopago-payment-sync"
 import { notify } from "@/lib/notifications"
@@ -182,7 +182,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
               serviceName: service.name,
               technicianName: technician.displayName,
               scheduledDate: scheduledDateLabel,
-              fullPayment: isFullPaymentBooking(booking),
+              inspection: isInspectionServiceBooking(booking),
             }),
           ]
         : []),

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import { CheckCircle, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { InspectionPricingCard } from "@/components/inspection-pricing-card"
 import { PricingMatrixGrid } from "@/components/pricing-matrix-grid"
 import type { ScooterBrand, ScooterModel, Service, Technician } from "@/types"
 
@@ -90,7 +91,10 @@ export function PricingClient({ tech, services, models, brands }: Props) {
         </div>
       ) : null}
 
-      <PricingMatrixGrid services={services} models={models} brands={brands} matrix={matrix} onChange={setMatrix} />
+      <div className="space-y-5">
+        <InspectionPricingCard matrix={matrix} onChange={setMatrix} />
+        <PricingMatrixGrid services={services} models={models} brands={brands} matrix={matrix} onChange={setMatrix} />
+      </div>
     </section>
   )
 }

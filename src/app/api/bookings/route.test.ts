@@ -508,19 +508,27 @@ describe("/api/bookings", () => {
     )
   })
 
-  it("creates a fully online $350 inspection booking for an unlisted model", async () => {
+  it("creates an inspection booking with the online $350 fee plus the technician markup", async () => {
     mocks.getTechnicianById.mockResolvedValue({
       id: "tech-1",
       isApproved: true,
       isActive: true,
-      services: [],
-      pricingMatrix: undefined,
+      services: ["inspection"],
+      pricingMatrix: {
+        inspection: {
+          "modelo-no-listado": {
+            price: 150,
+            currency: "UYU",
+            isAvailable: true,
+          },
+        },
+      },
       pricing: {},
     })
     mocks.createBooking.mockResolvedValue({
       id: "booking-inspection",
       serviceFee: 350,
-      totalPrice: 350,
+      totalPrice: 500,
     })
     mocks.createPaymentLink.mockResolvedValue({
       preferenceId: "pref-inspection",
@@ -553,9 +561,9 @@ describe("/api/bookings", () => {
         technicianId: "tech-1",
         serviceId: "inspection",
         scooterModelId: "modelo-no-listado",
-        basePrice: 0,
+        basePrice: 150,
         serviceFee: 350,
-        totalPrice: 350,
+        totalPrice: 500,
         notes: "Scooter marca X, quiero evaluar batería y controller",
       })
     )
@@ -565,6 +573,40 @@ describe("/api/bookings", () => {
       scooterModelName: "Modelo no listado",
       serviceFee: 350,
     })
+  })
+
+  it("rejects inspection bookings when the technician has not enabled the service", async () => {
+    mocks.getTechnicianById.mockResolvedValue({
+      id: "tech-1",
+      isApproved: true,
+      isActive: true,
+      services: ["maintenance"],
+      pricingMatrix: {
+        maintenance: {
+          "xiaomi-1s": {
+            price: 1000,
+            currency: "UYU",
+            isAvailable: true,
+          },
+        },
+      },
+      pricing: {},
+    })
+
+    const response = await POST(
+      createJsonRequest({
+        technicianId: "tech-1",
+        serviceId: "inspection",
+        scooterModelId: "modelo-no-listado",
+        scheduledDate: "2026-04-20T15:00:00.000Z",
+      })
+    )
+    const json = (await response.json()) as { success: boolean; error: string }
+
+    expect(response.status).toBe(400)
+    expect(json.success).toBe(false)
+    expect(json.error).toContain("El técnico no ofrece este servicio para este modelo")
+    expect(mocks.createBooking).not.toHaveBeenCalled()
   })
 
   it("rejects an unlisted model paired with a regular service", async () => {
@@ -628,4 +670,3 @@ describe("/api/bookings", () => {
     expect(mocks.createBooking).not.toHaveBeenCalled()
   })
 })
-

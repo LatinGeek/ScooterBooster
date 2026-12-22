@@ -29,7 +29,7 @@ export function BookingCreatedEmail(
   props: BookingEmailProps & {
     serviceFee: string
     technicianPrice: string
-    fullPayment?: boolean
+    inspection?: boolean
   }
 ) {
   return (
@@ -37,8 +37,8 @@ export function BookingCreatedEmail(
       preview="Tu reserva ya fue creada y está esperando el pago."
       title="Tu reserva ya fue creada"
       intro={
-        props.fullPayment
-          ? "Ya registramos tu solicitud en ScooterBooster. Falta pagar el total online para confirmar el turno. No tenés saldo pendiente con el técnico."
+        props.inspection
+          ? "Ya registramos tu solicitud en ScooterBooster. Falta pagar la inspección online para confirmar el turno. El mark-up del técnico, si corresponde, se coordina y paga por fuera de la plataforma."
           : "Ya registramos tu solicitud en ScooterBooster. Falta pagar la reserva online para confirmar el turno. El importe del servicio con el técnico se coordina y paga por fuera de la plataforma."
       }
       ctaLabel="Ver reserva"
@@ -50,8 +50,11 @@ export function BookingCreatedEmail(
           { label: "Servicio", value: props.serviceName },
           { label: "Técnico", value: props.technicianName },
           { label: "Fecha", value: props.scheduledDate },
-          ...(props.fullPayment
-            ? [{ label: "Pago total online", value: props.serviceFee }]
+          ...(props.inspection
+            ? [
+                { label: "Inspección (pago online)", value: props.serviceFee },
+                { label: "Mark-up del técnico", value: props.technicianPrice },
+              ]
             : [
                 { label: "Reserva online", value: props.serviceFee },
                 { label: "Pago al técnico", value: props.technicianPrice },
@@ -62,14 +65,14 @@ export function BookingCreatedEmail(
   )
 }
 
-export function BookingConfirmedEmail(props: BookingEmailProps & { fullPayment?: boolean }) {
+export function BookingConfirmedEmail(props: BookingEmailProps & { inspection?: boolean }) {
   return (
     <BaseEmail
       preview="Tu turno ya está confirmado."
       title="Reserva confirmada"
       intro={
-        props.fullPayment
-          ? "El pago total fue aprobado y tu turno quedó confirmado. Ya podés revisar el detalle y coordinar con tu técnico la fecha de la inspección."
+        props.inspection
+          ? "El pago de la inspección fue aprobado y tu turno quedó confirmado. Ya podés revisar el detalle y coordinar con tu técnico la fecha de la inspección y, si corresponde, su mark-up por fuera de ScooterBooster."
           : "El pago de la reserva fue aprobado y tu turno quedó confirmado. Ya podés revisar el detalle y coordinar con tu técnico el pago del servicio por fuera de ScooterBooster."
       }
       ctaLabel="Abrir detalle"

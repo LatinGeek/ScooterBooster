@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { CalendarDays, CreditCard, Receipt, RefreshCw, Search, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { isFullPaymentBooking } from "@/lib/inspection-service"
+import { isInspectionServiceBooking } from "@/lib/inspection-service"
 import type { Booking, ScooterModel, Service, Technician, User } from "@/types"
 
 interface Props {
@@ -307,11 +307,17 @@ export function AdminBookingsClient({
                       <strong className="text-[#374151]">Fecha:</strong>{" "}
                       {formatDate(booking.scheduledDate)}
                     </p>
-                    {isFullPaymentBooking(booking) ? (
-                      <p>
-                        <strong className="text-[#374151]">Pago online (100%):</strong>{" "}
-                        {formatMoney(booking.serviceFee)}
-                      </p>
+                    {isInspectionServiceBooking(booking) ? (
+                      <>
+                        <p>
+                          <strong className="text-[#374151]">Inspección (pago online):</strong>{" "}
+                          {formatMoney(booking.serviceFee)}
+                        </p>
+                        <p>
+                          <strong className="text-[#374151]">Mark-up del técnico:</strong>{" "}
+                          {formatMoney(booking.basePrice)}
+                        </p>
+                      </>
                     ) : (
                       <>
                         <p>

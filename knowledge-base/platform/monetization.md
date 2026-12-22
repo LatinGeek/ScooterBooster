@@ -79,13 +79,14 @@ We use MercadoPago's **Payment Link (Preference)** API to generate one-time paym
 - Use the format: `$1.650` (dot as thousands separator, as is standard in Uruguay)
 - Show "IVA incluido" (VAT included) if applicable
 
-### Special case: full-payment inspection
+### Special case: inspection with technician markup
 
 Bookings for **"Modelo no listado"** use the **Inspección y Presupuesto** service
-at a fixed **$350 UYU**. Unlike regular bookings (where only the online deposit
-is charged and the balance is paid to the technician), the $350 is charged
-**entirely at booking time** and the technician has no balance to collect.
-In booking data: `basePrice = 0`, `serviceFee = 350`, `totalPrice = 350`.
+with a fixed **$350 UYU platform fee** charged online at booking time. Technicians
+opt in/out of the service and may add their own **markup** (default **$0**), which
+is paid directly to them like the base price of other services.
+In booking data: `serviceFee = 350`, `basePrice = markup`,
+`totalPrice = 350 + markup`. With a $0 markup the total is $350.
 
 ## Future Revenue Streams (Not MVP)
 

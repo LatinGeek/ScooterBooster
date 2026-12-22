@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { CheckCircle, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { InspectionPricingCard } from "@/components/inspection-pricing-card"
 import { PricingMatrixGrid } from "@/components/pricing-matrix-grid"
 import type { ScooterBrand, ScooterModel, Service, Technician } from "@/types"
 
@@ -59,6 +60,7 @@ export function PricingMatrixTab({
         </div>
       </div>
 
+      <InspectionPricingCard matrix={matrix} onChange={setMatrix} />
       <PricingMatrixGrid services={services} models={models} brands={brands} matrix={matrix} onChange={setMatrix} />
       {dirty ? (
         <div className="flex items-center gap-2 rounded-xl border border-[#d1fae5] bg-[#f0fdf4] px-4 py-3 text-sm text-[#047857]">

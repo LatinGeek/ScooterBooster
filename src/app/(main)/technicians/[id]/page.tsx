@@ -23,10 +23,12 @@ import { getReviewsByTechnician } from "@/lib/db/reviews"
 import { getServicesByIds } from "@/lib/db/services"
 import { getTechnicianByIdentifier } from "@/lib/db/technicians"
 import { getUsersByIds } from "@/lib/db/users"
+import { isInspectionServiceId } from "@/lib/inspection-service"
 import {
   getDistanceToTechnician,
   getTechnicianLocationPreset,
 } from "@/lib/search"
+import { getTechnicianServiceDisplayPrice } from "@/lib/technician-matrix"
 import { getPresetBySlug } from "@/lib/uruguay-locations"
 
 export const dynamic = "force-dynamic"
@@ -188,7 +190,7 @@ export default async function TechnicianDetailPage({
         name: service.name,
       },
       priceCurrency: "UYU",
-      price: technician.pricing[service.id]?.basePrice ?? undefined,
+      price: getTechnicianServiceDisplayPrice(technician, service.id) ?? undefined,
     })),
     aggregateRating:
       technician.reviewCount > 0
@@ -283,7 +285,7 @@ export default async function TechnicianDetailPage({
             <div className="space-y-3">
               {services.map((service) => {
                 const Icon = SERVICE_ICONS[service.category] ?? Wrench
-                const pricing = technician.pricing[service.id]
+                const displayPrice = getTechnicianServiceDisplayPrice(technician, service.id)
 
                 return (
                   <div
@@ -299,12 +301,14 @@ export default async function TechnicianDetailPage({
                         <Clock className="h-3 w-3" />~{service.estimatedDuration} min
                       </div>
                     </div>
-                    {pricing && (
+                    {displayPrice !== null && (
                       <div className="text-right">
                         <p className="text-sm font-bold text-[#10b981]">
-                          ${pricing.basePrice.toLocaleString("es-UY")} UYU
+                          ${displayPrice.toLocaleString("es-UY")} UYU
                         </p>
-                        <p className="text-xs text-[#9ca3af]">precio base</p>
+                        <p className="text-xs text-[#9ca3af]">
+                          {isInspectionServiceId(service.id) ? "precio total" : "precio base"}
+                        </p>
                       </div>
                     )}
                   </div>

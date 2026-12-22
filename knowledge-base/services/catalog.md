@@ -69,15 +69,15 @@
 - **Category:** `inspection`
 - **Description (ES):** Evaluamos tu scooter, revisamos su estado y armamos un presupuesto personalizado según el trabajo que necesites. Ideal si tu modelo no aparece en el catálogo.
 - **Estimated Duration:** 60 minutes
-- **Price:** $350 UYU — fixed platform price, paid 100% online at booking time
+- **Price:** $350 UYU platform inspection fee (paid online at booking) + technician markup (default $0)
 - **Requires Disclaimer:** ❌ No
 - **When it is offered:** Only when the customer selects **"Modelo no listado"** (`modelo-no-listado`) in the booking wizard's model step. It is valid for any brand/model not present in the catalog.
-- **Payment rule:** The full $350 is charged online when the booking is created. There is no balance to pay the technician (`basePrice = 0`, `serviceFee = 350`). The platform manages the technician payout outside the booking flow.
+- **Payment rule:** The $350 platform fee is always charged online when the booking is created. The technician's markup is stored as `basePrice` and paid directly to the technician, like the base price of any other service. In booking data: `serviceFee = 350`, `basePrice = markup`, `totalPrice = 350 + markup`. With the default $0 markup the total is $350.
 - **What's Included:**
   - Evaluation of the equipment's mechanical/electrical condition
   - Assessment of the points requested by the customer
   - Personalized quote with recommended work and parts
-- **Technician assignment:** Any approved, active technician can perform the inspection; it does not require a per-model price in the technician's pricing matrix.
+- **Technician assignment:** Technicians opt in/out from **Servicios y precios**: availability and markup are stored in `pricingMatrix.inspection["modelo-no-listado"]` (`isAvailable` = toggle, `price` = markup, default `0`). Only technicians with that entry enabled are offered in the booking wizard.
 
 ## Service Display Format (UI)
 

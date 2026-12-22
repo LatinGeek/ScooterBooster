@@ -168,7 +168,7 @@ const SERVICE_GUIDES: Record<
     ],
   },
   inspection: {
-    priceRange: "$350 UYU (pago total online)",
+    priceRange: "$350 UYU online + mark-up del técnico",
     included: [
       "Evaluación del estado mecánico, eléctrico y de batería del equipo.",
       "Revisión de los puntos que el cliente pida evaluar antes de intervenir.",
@@ -182,13 +182,13 @@ const SERVICE_GUIDES: Record<
     beforeBooking: [
       "Contá en las notas qué marca y modelo es y qué querés evaluar.",
       "Llevá el scooter con batería suficiente para probarlo.",
-      "El pago de la inspección se realiza completo al reservar, sin saldo con el técnico.",
+      "El pago de la inspección se realiza completo al reservar; el mark-up que fije el técnico se paga directamente con él.",
     ],
     faqs: [
       {
         question: "¿El presupuesto se cobra aparte?",
         answer:
-          "No. Por $350 se realiza la inspección y se entrega un presupuesto personalizado. Si luego contratás el trabajo, el técnico te confirma el precio antes de avanzar.",
+          "No. Por $350 online se realiza la inspección y se entrega un presupuesto personalizado. Si el técnico agrega un mark-up, se paga directamente con él. Si luego contratás el trabajo, el técnico te confirma el precio antes de avanzar.",
       },
       {
         question: "¿Sirve para cualquier marca o modelo?",

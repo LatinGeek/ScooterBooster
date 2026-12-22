@@ -5,6 +5,8 @@ import {
   deriveServicesFromMatrix,
   getPriceForBooking,
   getTechnicianBookingPrice,
+  getTechnicianServiceDisplayPrice,
+  getTechnicianStartingPrice,
   isTechnicianCompatible,
   isTechnicianCompatibleForBooking,
   isServiceAvailableFromAnyTechnicianForBooking,
@@ -126,46 +128,70 @@ describe("technician-matrix", () => {
     ).toBe(false)
   })
 
-  it("books inspection for an unlisted model with any technician and no technician price", () => {
-    const genericTechnician = {
-      pricingMatrix: undefined,
-      pricing: {},
-      services: [],
+  it("requires the technician to enable inspection and uses its markup as base price", () => {
+    const disabledTechnician = {
+      pricingMatrix: {
+        maintenance: {
+          "xiaomi-mi5-gen3": { price: 500, currency: "UYU" as const, isAvailable: true },
+        },
+      },
+      pricing: { maintenance: { basePrice: 500, currency: "UYU" as const } },
+      services: ["maintenance"],
+      supportedBrands: ["xiaomi"],
+    }
+    const enabledTechnician = {
+      pricingMatrix: {
+        inspection: {
+          "modelo-no-listado": { price: 150, currency: "UYU" as const, isAvailable: true },
+        },
+      },
+      pricing: { inspection: { basePrice: 150, currency: "UYU" as const } },
+      services: ["inspection"],
       supportedBrands: [],
     }
 
     expect(
-      isTechnicianCompatibleForBooking(
-        genericTechnician,
+      isTechnicianCompatibleForBooking(disabledTechnician, "inspection", "modelo-no-listado")
+    ).toBe(false)
+    expect(
+      isServiceAvailableFromAnyTechnicianForBooking(
+        [disabledTechnician],
         "inspection",
         "modelo-no-listado"
       )
+    ).toBe(false)
+    expect(
+      isTechnicianCompatibleForBooking(enabledTechnician, "inspection", "modelo-no-listado")
     ).toBe(true)
     expect(
-      isTechnicianCompatibleForBooking(
-        genericTechnician,
-        "inspection",
-        "xiaomi-mi5-gen3",
-        "xiaomi"
-      )
+      isTechnicianCompatibleForBooking(enabledTechnician, "inspection", "xiaomi-mi5-gen3", "xiaomi")
     ).toBe(false)
     expect(
       isTechnicianCompatibleForBooking(
-        genericTechnician,
+        enabledTechnician,
         "maintenance",
         "modelo-no-listado",
         "unlisted-brand"
       )
     ).toBe(false)
+    expect(getTechnicianBookingPrice(enabledTechnician, "inspection", "modelo-no-listado")).toBe(
+      150
+    )
+    expect(getTechnicianStartingPrice(enabledTechnician)).toBe(500)
+    expect(getTechnicianServiceDisplayPrice(enabledTechnician, "inspection")).toBe(500)
+  })
+
+  it("supports legacy technicians that explicitly enable inspection", () => {
+    const legacyTechnician = {
+      pricingMatrix: undefined,
+      pricing: { inspection: { basePrice: 0, currency: "UYU" as const } },
+      services: ["inspection"],
+      supportedBrands: [],
+    }
+
     expect(
-      getTechnicianBookingPrice(genericTechnician, "inspection", "modelo-no-listado")
-    ).toBe(0)
-    expect(
-      isServiceAvailableFromAnyTechnicianForBooking(
-        [genericTechnician],
-        "inspection",
-        "modelo-no-listado"
-      )
+      isTechnicianCompatibleForBooking(legacyTechnician, "inspection", "modelo-no-listado")
     ).toBe(true)
+    expect(getTechnicianBookingPrice(legacyTechnician, "inspection", "modelo-no-listado")).toBe(0)
   })
 })

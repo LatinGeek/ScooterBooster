@@ -9,13 +9,17 @@ import type { Booking, ScooterModel, Service } from "@/types"
  * view can resolve it through the regular `getModelById` / `getServiceById`
  * helpers, which return these records for the reserved IDs.
  *
- * The whole inspection price is charged online at booking time:
- * basePrice = 0 (nothing is paid to the technician) and serviceFee = $350.
+ * The platform fee for the inspection ($350) is charged online at booking time.
+ * Technicians opt in/out and may add their own markup on top; that markup is
+ * stored as the technician's price in the regular pricing matrix under
+ * `inspection -> modelo-no-listado` and is paid directly to the technician, like
+ * the base price of any other service (default markup: $0).
  */
 export const INSPECTION_SERVICE_ID = "inspection"
 export const UNLISTED_MODEL_ID = "modelo-no-listado"
 export const UNLISTED_MODEL_BRAND_ID = "unlisted-brand"
 export const INSPECTION_PRICE = 350
+export const DEFAULT_INSPECTION_MARKUP = 0
 
 export const INSPECTION_SERVICE: Service = {
   id: INSPECTION_SERVICE_ID,
@@ -67,20 +71,30 @@ export function isInspectionBooking(
   return isInspectionServiceId(serviceId) && isUnlistedModelId(scooterModelId)
 }
 
-export function isFullPaymentService(service: Pick<Service, "id"> | null | undefined): boolean {
-  return isInspectionServiceId(service?.id)
-}
-
-export function isFullPaymentBooking(booking: Pick<Booking, "serviceId">): boolean {
+export function isInspectionServiceBooking(booking: Pick<Booking, "serviceId">): boolean {
   return isInspectionServiceId(booking.serviceId)
 }
 
-/** The inspection is paid 100% online: no balance is owed to the technician. */
-export function getInspectionPricing() {
+function normalizeMarkup(markup: number | null | undefined): number {
+  return typeof markup === "number" && Number.isFinite(markup) ? Math.max(0, markup) : 0
+}
+
+/** Technician markup added on top of the fixed $350 inspection fee. */
+export function getInspectionTotalPrice(markup: number | null | undefined = 0): number {
+  return INSPECTION_PRICE + normalizeMarkup(markup)
+}
+
+/**
+ * The $350 inspection fee is always paid online at booking time. The technician
+ * markup (basePrice) is collected directly by the technician, like any other
+ * service's base price.
+ */
+export function getInspectionPricing(markup: number | null | undefined = 0) {
+  const basePrice = normalizeMarkup(markup)
   return {
-    basePrice: 0,
+    basePrice,
     serviceFee: INSPECTION_PRICE,
-    totalPrice: INSPECTION_PRICE,
+    totalPrice: basePrice + INSPECTION_PRICE,
     feeAmount: INSPECTION_PRICE,
   }
 }

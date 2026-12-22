@@ -15,7 +15,7 @@ vi.mock("@/lib/firebase-admin", () => ({
 }))
 
 import { getModelById } from "@/lib/db/models"
-import { getServiceById } from "@/lib/db/services"
+import { getServiceById, getServicesByIds } from "@/lib/db/services"
 
 describe("virtual inspection catalog records", () => {
   beforeEach(() => {
@@ -44,6 +44,18 @@ describe("virtual inspection catalog records", () => {
       category: "inspection",
       isActive: true,
     })
+    expect(mocks.collection).not.toHaveBeenCalled()
+  })
+
+  it("includes the inspection service when resolving service lists", async () => {
+    const services = await getServicesByIds(["inspection"])
+
+    expect(services).toEqual([
+      expect.objectContaining({
+        id: "inspection",
+        name: "Inspección y Presupuesto",
+      }),
+    ])
     expect(mocks.collection).not.toHaveBeenCalled()
   })
 })

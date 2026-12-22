@@ -3,6 +3,7 @@ import { getActiveModels } from "@/lib/db/models"
 import { getActiveServices } from "@/lib/db/services"
 import { getActiveTechnicians } from "@/lib/db/technicians"
 import { getDistanceToTechnician } from "@/lib/technician-location"
+import { getTechnicianServiceDisplayPrice } from "@/lib/technician-matrix"
 import {
   matchUruguayLocation,
   type UruguayLocationPreset,
@@ -65,7 +66,7 @@ function matchesSearch(values: Array<string | null | undefined>, query: string):
 function getRelevantPrices(technician: Technician, serviceIds: string[]): number[] {
   const scopedServiceIds = serviceIds.length > 0 ? serviceIds : Object.keys(technician.pricing)
   return scopedServiceIds
-    .map((serviceId) => technician.pricing[serviceId]?.basePrice)
+    .map((serviceId) => getTechnicianServiceDisplayPrice(technician, serviceId))
     .filter((price): price is number => typeof price === "number")
 }
 

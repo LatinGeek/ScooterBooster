@@ -27,7 +27,7 @@ export async function sendBookingCreatedEmail(
   input: BookingEmailBase & {
     serviceFee: string
     technicianPrice: string
-    fullPayment?: boolean
+    inspection?: boolean
   }
 ) {
   return sendEmail({
@@ -41,7 +41,7 @@ export async function sendBookingCreatedEmail(
 }
 
 export async function sendBookingConfirmedEmail(
-  input: BookingEmailBase & { fullPayment?: boolean }
+  input: BookingEmailBase & { inspection?: boolean }
 ) {
   return sendEmail({
     to: input.to,

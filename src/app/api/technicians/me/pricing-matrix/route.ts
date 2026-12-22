@@ -5,6 +5,12 @@ import { getAllModels } from "@/lib/db/models"
 import { getAllServices } from "@/lib/db/services"
 import { getTechnicianByUserId, updateTechnicianProfile } from "@/lib/db/technicians"
 import { AuthError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors"
+import {
+  INSPECTION_SERVICE_ID,
+  isInspectionServiceId,
+  isUnlistedModelId,
+  UNLISTED_MODEL_ID,
+} from "@/lib/inspection-service"
 import { getSession } from "@/lib/session"
 import { assertTrustedOrigin } from "@/lib/security"
 import { safeRevalidateTag } from "@/lib/revalidate"
@@ -35,8 +41,8 @@ export const PATCH = withErrorHandling(async (req: NextRequest) => {
   }
 
   const [services, models] = await Promise.all([getAllServices(), getAllModels()])
-  const serviceIds = new Set(services.map((service) => service.id))
-  const modelIds = new Set(models.map((model) => model.id))
+  const serviceIds = new Set([...services.map((service) => service.id), INSPECTION_SERVICE_ID])
+  const modelIds = new Set([...models.map((model) => model.id), UNLISTED_MODEL_ID])
 
   for (const [serviceId, entries] of Object.entries(parsed.data)) {
     if (!serviceIds.has(serviceId)) {
@@ -45,6 +51,14 @@ export const PATCH = withErrorHandling(async (req: NextRequest) => {
     for (const modelId of Object.keys(entries)) {
       if (!modelIds.has(modelId)) {
         throw new ValidationError(`Modelo desconocido: ${modelId}`)
+      }
+      if (
+        (isInspectionServiceId(serviceId) && !isUnlistedModelId(modelId)) ||
+        (isUnlistedModelId(modelId) && !isInspectionServiceId(serviceId))
+      ) {
+        throw new ValidationError(
+          "La inspección y presupuesto solo se puede configurar para 'Modelo no listado'"
+        )
       }
     }
   }

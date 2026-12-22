@@ -34,6 +34,24 @@ describe("notify", () => {
     )
   })
 
+  it("describes the online inspection fee and the technician markup separately", async () => {
+    await notify({
+      type: "bookingCreated",
+      userId: "user-5",
+      bookingId: "booking-5",
+      serviceName: "Inspección y Presupuesto",
+      serviceFee: 350,
+      inspection: true,
+      technicianPrice: 150,
+    })
+
+    expect(mocks.createUserNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringMatching(/mark-up de .*150.*por fuera de ScooterBooster/),
+      })
+    )
+  })
+
   it("creates a completion notification for supported booking status transitions", async () => {
     await notify({
       type: "bookingStatusChanged",

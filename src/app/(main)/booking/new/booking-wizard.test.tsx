@@ -105,7 +105,7 @@ const technician: Technician = {
   phone: "59899123456",
   whatsappNumber: "59899123456",
   location: "Montevideo",
-  services: ["maintenance"],
+  services: ["maintenance", "inspection"],
   supportedBrands: ["brand-xiaomi"],
   availability: {
     monday: { start: "09:00", end: "18:00", isAvailable: true },
@@ -116,7 +116,18 @@ const technician: Technician = {
     saturday: { start: "09:00", end: "18:00", isAvailable: true },
     sunday: { start: "09:00", end: "18:00", isAvailable: true },
   },
-  pricing: { maintenance: { basePrice: 1000, currency: "UYU" } },
+  pricingMatrix: {
+    maintenance: {
+      "xiaomi-1s": { price: 1000, currency: "UYU", isAvailable: true },
+    },
+    inspection: {
+      "modelo-no-listado": { price: 150, currency: "UYU", isAvailable: true },
+    },
+  },
+  pricing: {
+    maintenance: { basePrice: 1000, currency: "UYU" },
+    inspection: { basePrice: 150, currency: "UYU" },
+  },
   rating: 5,
   reviewCount: 10,
   isApproved: true,
@@ -170,7 +181,7 @@ describe("BookingWizard — Modelo no listado", () => {
     fireEvent.click(screen.getByRole("button", { name: "Siguiente" }))
 
     expect(screen.getByRole("button", { name: /Inspección y Presupuesto/i })).toBeTruthy()
-    expect(screen.getByText(/350.*Pago total online/)).toBeTruthy()
+    expect(screen.getByText(/350.*Pago online/)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Siguiente" }))
 
     fireEvent.click(screen.getByRole("button", { name: /Carlos Rodríguez/i }))
@@ -185,7 +196,9 @@ describe("BookingWizard — Modelo no listado", () => {
     fireEvent.click(screen.getByRole("button", { name: "Siguiente" }))
 
     expect(screen.getByRole("heading", { name: "Revisá tu reserva" })).toBeTruthy()
-    expect(screen.getAllByText(/Pago online \(100%\)|Pago total online/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Inspección (pago online)").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Mark-up del técnico").length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/500/).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole("button", { name: /Confirmar reserva/i }))
 
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(1))
@@ -198,5 +211,34 @@ describe("BookingWizard — Modelo no listado", () => {
       scooterModelId: "modelo-no-listado",
     })
     expect(mocks.push).toHaveBeenCalledWith("/booking/booking-1")
+  })
+
+  it("disables the unlisted option when no technician offers inspection", () => {
+    const technicianWithoutInspection: Technician = {
+      ...technician,
+      services: ["maintenance"],
+      pricing: { maintenance: { basePrice: 1000, currency: "UYU" } },
+      pricingMatrix: {
+        maintenance: {
+          "xiaomi-1s": { price: 1000, currency: "UYU", isAvailable: true },
+        },
+      },
+    }
+
+    render(
+      <BookingWizard
+        brands={[brand]}
+        models={[model]}
+        services={[service]}
+        technicians={[technicianWithoutInspection]}
+        serviceFeeAmount={100}
+      />
+    )
+
+    const unlistedOption = screen.getByRole("button", {
+      name: /Modelo no listado/i,
+    }) as HTMLButtonElement
+    expect(unlistedOption.disabled).toBe(true)
+    expect(screen.getByText(/Todavía no hay técnicos disponibles para inspecciones/)).toBeTruthy()
   })
 })

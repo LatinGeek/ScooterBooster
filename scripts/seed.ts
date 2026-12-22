@@ -11,6 +11,7 @@ import * as dotenv from "dotenv"
 import { existsSync, readdirSync } from "node:fs"
 import * as path from "path"
 import { deriveLegacyFieldsFromMatrix, normalizeMatrixInput } from "@/lib/technician-matrix"
+import { INSPECTION_SERVICE, INSPECTION_SERVICE_ID, UNLISTED_MODEL_ID } from "@/lib/inspection-service"
 import { getCoordinatesForLocation } from "@/lib/uruguay-locations"
 import type { Technician } from "@/types"
 import { SEGWAY_CATALOG } from "@/lib/segway-catalog"
@@ -131,6 +132,7 @@ const SERVICE_NAMES_BY_ID: Record<string, string> = {
   [SERVICE_IDS.firmware]: "Actualización de Firmware",
   [SERVICE_IDS.cruiseControl]: "Control Crucero",
   [SERVICE_IDS.maintenance]: "Mantenimiento General",
+  [INSPECTION_SERVICE_ID]: INSPECTION_SERVICE.name,
 }
 
 const SEED_MODEL_IDS_BY_BRAND: Record<string, string[]> = {
@@ -184,6 +186,14 @@ function buildPricingMatrixForBrands(
         }
       }
     }
+  }
+
+  matrix[INSPECTION_SERVICE_ID] = {
+    [UNLISTED_MODEL_ID]: {
+      price: 0,
+      currency: "UYU",
+      isAvailable: true,
+    },
   }
 
   return matrix

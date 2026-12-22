@@ -65,14 +65,21 @@ export async function getServiceById(id: string): Promise<Service | null> {
 /** Get multiple services by ID array */
 export async function getServicesByIds(ids: string[]): Promise<Service[]> {
   if (ids.length === 0) return []
+  const uniqueIds = [...new Set(ids)]
+  const hasInspection = uniqueIds.includes(INSPECTION_SERVICE_ID)
+  const firestoreIds = uniqueIds.filter((id) => id !== INSPECTION_SERVICE_ID)
+  const results: Service[] = hasInspection ? [INSPECTION_SERVICE] : []
+  if (firestoreIds.length === 0) return results
+
   const chunks: string[][] = []
-  for (let i = 0; i < ids.length; i += 10) {
-    chunks.push(ids.slice(i, i + 10))
+  for (let i = 0; i < firestoreIds.length; i += 10) {
+    chunks.push(firestoreIds.slice(i, i + 10))
   }
-  const results = await Promise.all(
+  const snapshots = await Promise.all(
     chunks.map((chunk) => adminDb.collection(COLLECTION).where("__name__", "in", chunk).get())
   )
-  return results.flatMap((snap) => snap.docs.map((doc) => docToService(doc.id, doc.data())))
+  results.push(...snapshots.flatMap((snap) => snap.docs.map((doc) => docToService(doc.id, doc.data()))))
+  return results
 }
 
 export async function getAllServices(): Promise<Service[]> {

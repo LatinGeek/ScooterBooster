@@ -1,5 +1,5 @@
 import {
-  getInspectionPricing,
+  getInspectionTotalPrice,
   isInspectionBooking,
   isInspectionServiceId,
   isUnlistedModelId,
@@ -80,12 +80,6 @@ export function getTechnicianBookingPrice(
   serviceId: string,
   modelId: string
 ): number | null {
-  if (isInspectionBooking(serviceId, modelId)) {
-    // Inspection is a platform-managed service: the whole price is paid online
-    // and the technician has no balance to collect at the appointment.
-    return getInspectionPricing().basePrice
-  }
-
   if (hasTechnicianMatrix(technician.pricingMatrix)) {
     return getPriceForBooking(technician.pricingMatrix, serviceId, modelId)
   }
@@ -105,33 +99,57 @@ export function getTechnicianStartingPrice(
     return getTechnicianBookingPrice(technician, serviceId, modelId)
   }
 
+  const toDisplayPrice = (id: string, price: number) =>
+    isInspectionServiceId(id) ? getInspectionTotalPrice(price) : price
+
   if (hasTechnicianMatrix(technician.pricingMatrix)) {
     if (serviceId) {
       const prices = Object.values(technician.pricingMatrix[serviceId] ?? {})
         .filter((entry) => entry.isAvailable && entry.price >= 0)
-        .map((entry) => entry.price)
+        .map((entry) => toDisplayPrice(serviceId, entry.price))
       return prices.length > 0 ? Math.min(...prices) : null
     }
 
-    const allPrices = Object.values(technician.pricingMatrix)
-      .flatMap((models) => Object.values(models))
-      .filter((entry) => entry.isAvailable && entry.price >= 0)
-      .map((entry) => entry.price)
+    const allPrices = Object.entries(technician.pricingMatrix).flatMap(([id, models]) =>
+      Object.values(models)
+        .filter((entry) => entry.isAvailable && entry.price >= 0)
+        .map((entry) => toDisplayPrice(id, entry.price))
+    )
     return allPrices.length > 0 ? Math.min(...allPrices) : null
   }
 
   if (serviceId) {
     const pricing = technician.pricing[serviceId]
     return typeof pricing?.basePrice === "number" && Number.isFinite(pricing.basePrice)
-      ? pricing.basePrice
+      ? toDisplayPrice(serviceId, pricing.basePrice)
       : null
   }
 
-  const prices = Object.values(technician.pricing)
-    .map((entry) => entry.basePrice)
-    .filter((price) => typeof price === "number" && Number.isFinite(price))
+  const prices = Object.entries(technician.pricing)
+    .map(([id, entry]) => {
+      const price = entry.basePrice
+      return typeof price === "number" && Number.isFinite(price)
+        ? toDisplayPrice(id, price)
+        : null
+    })
+    .filter((price): price is number => typeof price === "number" && Number.isFinite(price))
 
   return prices.length > 0 ? Math.min(...prices) : null
+}
+
+/** Public price shown for a service in the technician's catalog/profile. */
+export function getTechnicianServiceDisplayPrice(
+  technician: Pick<Technician, "pricing">,
+  serviceId: string
+): number | null {
+  const pricing = technician.pricing[serviceId]
+  if (typeof pricing?.basePrice !== "number" || !Number.isFinite(pricing.basePrice)) {
+    return null
+  }
+
+  return isInspectionServiceId(serviceId)
+    ? getInspectionTotalPrice(pricing.basePrice)
+    : pricing.basePrice
 }
 
 export function isTechnicianCompatibleForBooking(
@@ -141,9 +159,13 @@ export function isTechnicianCompatibleForBooking(
   modelBrandId?: string
 ): boolean {
   if (isInspectionServiceId(serviceId) || isUnlistedModelId(modelId)) {
-    // Inspection for an unlisted model can be performed by any approved active
-    // technician; every other combination with these reserved IDs is invalid.
-    return isInspectionBooking(serviceId, modelId)
+    if (!isInspectionBooking(serviceId, modelId)) return false
+
+    if (hasTechnicianMatrix(technician.pricingMatrix)) {
+      return isTechnicianCompatible(technician.pricingMatrix, serviceId, modelId)
+    }
+
+    return technician.services.includes(serviceId)
   }
 
   if (hasTechnicianMatrix(technician.pricingMatrix)) {

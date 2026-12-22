@@ -19,7 +19,7 @@ import {
 import { BookingReviewDialog } from "@/components/booking-review-dialog"
 import { Button } from "@/components/ui/button"
 import { getFirebaseDb } from "@/lib/firebase"
-import { isFullPaymentBooking } from "@/lib/inspection-service"
+import { isInspectionServiceBooking } from "@/lib/inspection-service"
 import { buildWhatsAppUrl, WA_MESSAGES } from "@/lib/messages"
 import { canUserReviewBooking } from "@/lib/review-eligibility"
 import type { Booking, BookingStatus, ScooterModel, Service, Technician } from "@/types"
@@ -124,16 +124,18 @@ function isPastScheduledDate(booking: Booking): boolean {
 }
 
 function getPaymentLabel(booking: Booking) {
-  const fullPayment = isFullPaymentBooking(booking)
-  if (booking.paymentStatus === "paid") return fullPayment ? "Pago online completo" : "Reserva paga"
-  if (booking.paymentStatus === "refunded") {
-    return fullPayment ? "Pago online reembolsado" : "Reserva reembolsada"
+  const inspection = isInspectionServiceBooking(booking)
+  if (booking.paymentStatus === "paid") {
+    return inspection ? "Inspección paga online" : "Reserva paga"
   }
-  return fullPayment ? "Pago online pendiente" : "Reserva pendiente"
+  if (booking.paymentStatus === "refunded") {
+    return inspection ? "Inspección reembolsada" : "Reserva reembolsada"
+  }
+  return inspection ? "Inspección pendiente" : "Reserva pendiente"
 }
 
 function getNextStepCopy(booking: Booking) {
-  const fullPayment = isFullPaymentBooking(booking)
+  const inspection = isInspectionServiceBooking(booking)
 
   switch (booking.status) {
     case "pending":
@@ -141,13 +143,15 @@ function getNextStepCopy(booking: Booking) {
         return "La fecha de esta reserva ya pasó y ya no admite pago online."
       }
       return booking.paymentLinkUrl
-        ? fullPayment
-          ? "Falta completar el pago total online para confirmar el turno."
+        ? inspection
+          ? "Falta completar el pago de la inspección online para confirmar el turno."
           : "Falta completar el pago de la reserva online para confirmar el turno."
         : "La reserva está creada y esperando el link de pago."
     case "confirmed":
-      return fullPayment
-        ? "Ya está confirmada y pagada. Coordiná con el técnico el día y lugar de la inspección."
+      return inspection
+        ? booking.basePrice > 0
+          ? "Ya está confirmada. Coordiná la inspección con el técnico y el pago de su mark-up."
+          : "Ya está confirmada y pagada. Coordiná con el técnico el día y lugar de la inspección."
         : "Ya está confirmada. Coordiná con el técnico los detalles finales y el pago del servicio."
     case "in_progress":
       return "El técnico ya marcó el servicio como en curso."
@@ -160,6 +164,15 @@ function getNextStepCopy(booking: Booking) {
     default:
       return "La reserva venció sin confirmarse a tiempo."
   }
+}
+
+function getPriceSummary(booking: Booking) {
+  if (isInspectionServiceBooking(booking)) {
+    const markup = booking.basePrice > 0 ? ` · Mark-up: ${formatPrice(booking.basePrice)}` : ""
+    return `Inspección online: ${formatPrice(booking.serviceFee)}${markup}`
+  }
+
+  return `Pendiente con técnico: ${formatPrice(booking.basePrice)}`
 }
 
 interface BookingCardProps {
@@ -235,9 +248,7 @@ function BookingCard({
         </span>
         <span className="flex items-center gap-1.5">
           <CreditCard className="h-4 w-4 shrink-0 text-[#10b981]" />
-          {isFullPaymentBooking(booking)
-            ? `Pago total online: ${formatPrice(booking.serviceFee)}`
-            : `Pendiente con técnico: ${formatPrice(booking.basePrice)}`}
+          {getPriceSummary(booking)}
         </span>
       </div>
 
@@ -255,9 +266,7 @@ function BookingCard({
                 : "bg-amber-50 text-amber-700"
           }`}>
             {booking.paymentStatus === "paid"
-              ? isFullPaymentBooking(booking)
-                ? "✓ Pago completo"
-                : "✓ Reserva paga"
+              ? `✓ ${getPaymentLabel(booking)}`
               : getPaymentLabel(booking)}
           </span>
         </div>

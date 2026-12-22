@@ -128,8 +128,13 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
   let serviceFee: number
   let totalPrice: number
   if (isInspection) {
-    // Inspection is paid 100% online at booking time: no balance for the technician.
-    ;({ basePrice, serviceFee, totalPrice } = getInspectionPricing())
+    // The $350 inspection fee is paid online at booking time; the technician's
+    // optional markup is paid to them directly, like any other service price.
+    const technicianMarkup = getTechnicianBookingPrice(technician, serviceId, scooterModelId)
+    if (technicianMarkup === null) {
+      throw new ValidationError("El servicio no está disponible para este modelo")
+    }
+    ;({ basePrice, serviceFee, totalPrice } = getInspectionPricing(technicianMarkup))
   } else {
     // Get base price from technician pricing
     const technicianPrice = getTechnicianBookingPrice(technician, serviceId, scooterModelId)
@@ -207,7 +212,7 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
 
     await Promise.allSettled([
       ...(session
-        ? [notify({ type: "bookingCreated" as const, userId: session.uid, bookingId: booking.id, serviceName: service.name, serviceFee: booking.serviceFee, fullPayment: isInspection })]
+        ? [notify({ type: "bookingCreated" as const, userId: session.uid, bookingId: booking.id, serviceName: service.name, serviceFee: booking.serviceFee, inspection: isInspection, technicianPrice: booking.basePrice })]
         : []),
       addAuditLogEntry({
         action: "booking_created",
@@ -252,7 +257,7 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
               }),
               serviceFee: formatPrice(booking.serviceFee),
               technicianPrice: formatPrice(booking.basePrice),
-              fullPayment: isInspection,
+              inspection: isInspection,
             }),
           ]
         : []),

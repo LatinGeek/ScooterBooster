@@ -265,7 +265,7 @@ describe("BookingDetailClient", () => {
     ).toBeTruthy()
   })
 
-  it("presents inspection bookings as fully paid online with no technician balance", () => {
+  it("presents inspection bookings with the online fee paid and no technician balance", () => {
     render(
       <BookingDetailClient
         booking={createBooking({
@@ -286,9 +286,37 @@ describe("BookingDetailClient", () => {
       />
     )
 
-    expect(screen.getByText("Pago online (100%)")).toBeTruthy()
-    expect(screen.getAllByText("Pago online completo").length).toBeGreaterThan(0)
+    expect(screen.getByText("Inspección (pago online)")).toBeTruthy()
+    expect(screen.getByText("Mark-up del técnico")).toBeTruthy()
+    expect(screen.getAllByText("Inspección paga online").length).toBeGreaterThan(0)
     expect(screen.getAllByText(/no tenés saldo pendiente/i).length).toBeGreaterThan(0)
     expect(screen.queryByText("Pago al técnico")).toBeNull()
+  })
+
+  it("shows the technician markup as a separate balance for inspection bookings", () => {
+    render(
+      <BookingDetailClient
+        booking={createBooking({
+          serviceId: "inspection",
+          scooterModelId: "modelo-no-listado",
+          status: "confirmed",
+          paymentStatus: "paid",
+          paymentId: "payment-inspection",
+          basePrice: 150,
+          serviceFee: 350,
+          totalPrice: 500,
+        })}
+        technician={technician}
+        service={INSPECTION_SERVICE}
+        scooterModel={UNLISTED_SCOOTER_MODEL}
+        role="user"
+        userId="user-1"
+      />
+    )
+
+    expect(screen.getByText("Inspección (pago online)")).toBeTruthy()
+    expect(screen.getByText("Mark-up del técnico")).toBeTruthy()
+    expect(screen.getAllByText(/El mark-up de .*150/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/no tenés saldo pendiente/i)).toBeNull()
   })
 })

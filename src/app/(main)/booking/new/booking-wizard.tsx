@@ -270,12 +270,14 @@ function StepScooter({
   selected,
   onSelect,
   onSelectUnlisted,
+  inspectionAvailable,
 }: {
   brands: ScooterBrand[]
   models: ScooterModel[]
   selected: string
   onSelect: (id: string) => void
   onSelectUnlisted: () => void
+  inspectionAvailable: boolean
 }) {
   const selectedModel = models.find((model) => model.id === selected)
   const selectedUnlisted = isUnlistedModelId(selected)
@@ -402,11 +404,14 @@ function StepScooter({
         <button
           type="button"
           onClick={onSelectUnlisted}
+          disabled={!inspectionAvailable}
           aria-pressed={selectedUnlisted}
           className={`group flex w-full items-center gap-4 rounded-2xl border p-4 text-left shadow-sm transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#10b981] focus-visible:outline-none ${
-            selectedUnlisted
-              ? "border-[#10b981] bg-[#d1fae5]"
-              : "border-[#e5e7eb] bg-white hover:-translate-y-0.5 hover:border-[#10b981] hover:shadow-md"
+            !inspectionAvailable
+              ? "cursor-not-allowed border-[#e5e7eb] bg-[#f8fafc]"
+              : selectedUnlisted
+                ? "border-[#10b981] bg-[#d1fae5]"
+                : "border-[#e5e7eb] bg-white hover:-translate-y-0.5 hover:border-[#10b981] hover:shadow-md"
           }`}
         >
           <div
@@ -421,9 +426,15 @@ function StepScooter({
             <p className="mt-0.5 text-sm text-[#6b7280]">
               Evaluamos tu equipo y armamos un presupuesto personalizado.
             </p>
-            <p className="mt-1 text-sm font-semibold text-[#059669]">
-              Inspección y presupuesto · {formatUYU(INSPECTION_PRICE)} · Pago total online
-            </p>
+            {inspectionAvailable ? (
+              <p className="mt-1 text-sm font-semibold text-[#059669]">
+                Inspección y presupuesto · {formatUYU(INSPECTION_PRICE)} online
+              </p>
+            ) : (
+              <p className="mt-1 text-sm font-medium text-[#9ca3af]">
+                Todavía no hay técnicos disponibles para inspecciones.
+              </p>
+            )}
           </div>
           {selectedUnlisted ? (
             <Check className="h-5 w-5 shrink-0 text-[#10b981]" />
@@ -569,7 +580,8 @@ function StepService({
                       availabilityByServiceId[service.id] ? "text-[#059669]" : "text-[#cbd5e1]"
                     }`}
                   >
-                    {formatUYU(INSPECTION_PRICE)} · Pago total online
+                    {formatUYU(INSPECTION_PRICE)} · Pago online · el mark-up del técnico se suma al
+                    total
                   </p>
                 )}
               </div>
@@ -1147,7 +1159,7 @@ function StepConfirm({
     bookingPrice !== null
       ? calculatePricing(bookingPrice, bookingFeeAmount)
       : { basePrice: 0, serviceFee: 0, totalPrice: 0 }
-  const fullPayment = isInspectionServiceId(service?.id)
+  const inspection = isInspectionServiceId(service?.id)
 
   const scheduled = wizardState.scheduledDate
     ? new Intl.DateTimeFormat("es-UY", {
@@ -1186,20 +1198,26 @@ function StepConfirm({
         <Row label="Fecha y hora" value={scheduled} />
         {wizardState.notes && <Row label="Notas" value={wizardState.notes} />}
         <div className="px-4 py-3">
-          {fullPayment ? (
+          {inspection ? (
             <>
               <div className="flex justify-between text-sm text-[#6b7280]">
-                <span>Pago online (100%)</span>
+                <span>Inspección (pago online)</span>
                 <span>{formatUYU(serviceFee)}</span>
               </div>
+              <div className="flex justify-between text-sm text-[#6b7280]">
+                <span>Mark-up del técnico</span>
+                <span>{formatUYU(basePrice)}</span>
+              </div>
               <div className="mt-2 flex justify-between font-bold text-[#111827]">
-                <span>Total</span>
+                <span>Total de referencia</span>
                 <span className="text-[#10b981]">{formatUYU(totalPrice)}</span>
               </div>
               <p className="mt-3 text-xs text-[#6b7280]">
-                Pagás {formatUYU(totalPrice)} ahora al reservar. La inspección incluye la
-                evaluación del equipo y un presupuesto personalizado; no tenés saldo pendiente con
-                el técnico.
+                Pagás {formatUYU(serviceFee)} ahora al reservar. La inspección incluye la
+                evaluación del equipo y un presupuesto personalizado.{" "}
+                {basePrice > 0
+                  ? `El mark-up de ${formatUYU(basePrice)} se paga directamente al técnico.`
+                  : "No tenés saldo pendiente con el técnico."}
               </p>
             </>
           ) : (
@@ -1231,10 +1249,10 @@ function StepConfirm({
         </div>
       )}
       <p className="rounded-2xl border border-[#e5e7eb] bg-white px-4 py-3 text-sm leading-6 text-[#6b7280]">
-        {fullPayment ? (
+        {inspection ? (
           <>
             Al confirmar, se creará la reserva con estado <strong>pendiente de pago</strong>. A
-            continuación recibirás el link para pagar el total online ({formatUYU(totalPrice)}).
+            continuación recibirás el link para pagar la inspección online ({formatUYU(serviceFee)}).
           </>
         ) : (
           <>
@@ -1302,7 +1320,7 @@ function SelectionSummary({
       : null
   const bookingFeeAmount = model?.bookingFeeAmount ?? serviceFeeAmount
   const pricing = bookingPrice !== null ? calculatePricing(bookingPrice, bookingFeeAmount) : null
-  const fullPayment = isInspectionServiceId(service?.id)
+  const inspection = isInspectionServiceId(service?.id)
   const scheduledInstant = parseUruguayBookingTime(state.scheduledDate)
   const scheduled = Number.isFinite(scheduledInstant.getTime())
     ? new Intl.DateTimeFormat("es-UY", {
@@ -1362,14 +1380,14 @@ function SelectionSummary({
 
       <div className="mt-4 rounded-2xl border border-[#34d399]/25 bg-[#10b981]/10 p-4">
         <p className="text-xs font-semibold text-[#a7f3d0]">
-          {fullPayment ? "Pago total online" : "Reserva online"}
+          {inspection ? "Pago online (inspección)" : "Reserva online"}
         </p>
         <p className="mt-1 text-2xl font-black text-white">
           {pricing ? formatUYU(pricing.serviceFee) : formatUYU(bookingFeeAmount)}
         </p>
         <p className="mt-2 text-xs leading-5 text-white/55">
-          {fullPayment
-            ? "Pagás el total al reservar. La inspección no tiene saldo pendiente con el técnico."
+          {inspection
+            ? "Pagás la inspección online al reservar. El mark-up del técnico se coordina aparte."
             : "Pagás solo la seña para confirmar. El resto se coordina directo con el técnico."}
         </p>
       </div>
@@ -1435,6 +1453,15 @@ export function BookingWizard({ brands, models, services, technicians, serviceFe
     (isUnlistedModelId(state.scooterModelId) ? UNLISTED_SCOOTER_MODEL : undefined)
   const service = bookingServices.find((item) => item.id === state.serviceId)
   const technician = technicians.find((item) => item.id === state.technicianId)
+  const inspectionAvailable = useMemo(
+    () =>
+      isServiceAvailableFromAnyTechnicianForBooking(
+        technicians,
+        INSPECTION_SERVICE_ID,
+        UNLISTED_MODEL_ID
+      ),
+    [technicians]
+  )
   const selectedServiceAvailable = useMemo(() => {
     if (!service) return false
     if (!model) return true
@@ -1648,6 +1675,7 @@ export function BookingWizard({ brands, models, services, technicians, serviceFe
                 selected={state.scooterModelId}
                 onSelect={handleSelectModel}
                 onSelectUnlisted={handleSelectUnlisted}
+                inspectionAvailable={inspectionAvailable}
               />
             )}
             {step === 2 && (
@@ -1709,13 +1737,15 @@ export function BookingWizard({ brands, models, services, technicians, serviceFe
               if (pricing === null) return null
               const bookingFeeAmount = model.bookingFeeAmount ?? serviceFeeAmount
               const { serviceFee } = calculatePricing(pricing, bookingFeeAmount)
-              const fullPayment = isInspectionServiceId(service.id)
+              const inspection = isInspectionServiceId(service.id)
+
+              const markup = inspection ? pricing : 0
 
               return (
                 <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#bbf7d0] bg-[#d1fae5] px-4 py-3">
                   <span className="text-sm font-medium text-[#065f46]">
-                    {fullPayment
-                      ? "Pago total online"
+                    {inspection
+                      ? `Pago online (inspección)${markup > 0 ? ` · mark-up ${formatUYU(markup)} al técnico` : ""}`
                       : `Reserva online (${formatUYU(bookingFeeAmount)})`}
                   </span>
                   <span className="text-base font-black text-[#10b981]">{formatUYU(serviceFee)}</span>

@@ -76,6 +76,12 @@ interface TechnicianDoc {
 - `rating` (descending, for sorting)
 
 > `pricingMatrix` is the primary source of truth. `services`, `supportedBrands`, and `pricing` are maintained as derived summary fields for query compatibility and backwards compatibility with older read paths.
+>
+> **Inspection entry:** technicians opt in/out of the unlisted-model inspection through
+> `pricingMatrix.inspection["modelo-no-listado"]` (`isAvailable` = toggle,
+> `price` = technician markup, default `0`). Only technicians with that entry enabled
+> are offered for the inspection; `services` then includes `"inspection"` and
+> `pricing.inspection.basePrice` equals the markup.
 
 ### Collection: `scooterBrands`
 
@@ -127,7 +133,7 @@ interface ServiceDoc {
   name: string // Spanish name
   slug: string
   description: string // Spanish description
-  category: "speed-limit" | "firmware" | "cruise-control" | "maintenance"
+  category: "speed-limit" | "firmware" | "cruise-control" | "maintenance" | "inspection"
   estimatedDuration: number // minutes
   requiresDisclaimer: boolean
   isActive: boolean
@@ -164,11 +170,12 @@ interface BookingDoc {
 
 > **Virtual inspection booking:** `scooterModelId: "modelo-no-listado"` and
 > `serviceId: "inspection"` are reserved virtual IDs that are not stored in
-> `scooterModels` / `services`. `getModelById()` and `getServiceById()` resolve
-> them to built-in records. For these bookings `basePrice` is `0`, `serviceFee`
-> is `350`, and `totalPrice` is `350` because the whole inspection is charged
-> online at booking time. The API rejects any other pairing of these IDs with
-> regular models/services.
+> `scooterModels` / `services`. `getModelById()`, `getServiceById()` and
+> `getServicesByIds()` resolve them to built-in records. For these bookings
+> `serviceFee` is `350` (platform inspection fee, charged online), `basePrice` is
+> the technician's markup (default `0`, paid directly to the technician) and
+> `totalPrice = 350 + markup`. The API rejects any other pairing of these IDs
+> with regular models/services.
 
 **Indexes:**
 

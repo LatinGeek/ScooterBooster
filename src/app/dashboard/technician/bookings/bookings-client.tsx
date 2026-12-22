@@ -6,7 +6,7 @@ import Link from "next/link"
 import { collection, onSnapshot, orderBy, query, where } from "firebase/firestore"
 import { CalendarDays, CheckCircle, Clock, MessageCircle, Wrench, XCircle, AlertCircle, Zap } from "lucide-react"
 import { getFirebaseDb } from "@/lib/firebase"
-import { isFullPaymentBooking } from "@/lib/inspection-service"
+import { isInspectionServiceBooking } from "@/lib/inspection-service"
 import { buildWhatsAppUrl, WA_MESSAGES } from "@/lib/messages"
 import { Button } from "@/components/ui/button"
 import type { Booking, BookingStatus, Service, ScooterModel, User } from "@/types"
@@ -251,8 +251,10 @@ export function TechnicianBookingsClient({
                     {formatDate(booking.scheduledDate)}
                   </span>
                   <span className="font-medium text-[#111827]">
-                    {isFullPaymentBooking(booking)
-                      ? `Pago online: ${formatPrice(booking.serviceFee)}`
+                    {isInspectionServiceBooking(booking)
+                      ? booking.basePrice > 0
+                        ? `Mark-up: ${formatPrice(booking.basePrice)}`
+                        : "Sin mark-up"
                       : `${formatPrice(booking.basePrice)} base`}
                   </span>
                 </div>
