@@ -25,6 +25,7 @@ const SERVICE_LABELS: Record<string, string> = {
   firmware: "Firmware",
   "cruise-control": "Control de crucero",
   maintenance: "Mantenimiento",
+  inspection: "Inspección",
 }
 
 export function formatServiceLabel(serviceId: string): string {

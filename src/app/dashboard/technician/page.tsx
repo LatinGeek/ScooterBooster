@@ -5,6 +5,7 @@ import { getTechnicianByUserId } from "@/lib/db/technicians"
 import { getBookingsByTechnician } from "@/lib/db/bookings"
 import { CalendarDays, Star, DollarSign, Clock, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { isFullPaymentBooking } from "@/lib/inspection-service"
 
 export const dynamic = "force-dynamic"
 
@@ -151,7 +152,11 @@ export default async function TechnicianOverviewPage() {
                       minute: "2-digit",
                     })}
                   </p>
-                  <p className="text-xs text-[#6b7280]">{formatPrice(b.basePrice)} base</p>
+                  <p className="text-xs text-[#6b7280]">
+                    {isFullPaymentBooking(b)
+                      ? `Pago online: ${formatPrice(b.serviceFee)}`
+                      : `${formatPrice(b.basePrice)} base`}
+                  </p>
                 </div>
                 <Button variant="outline" size="sm" asChild>
                   <Link href={`/booking/${b.id}`}>Ver</Link>

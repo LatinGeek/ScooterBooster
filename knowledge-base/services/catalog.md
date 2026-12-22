@@ -60,7 +60,24 @@
   - **Dirección y plegado:** Stem tightening, folding mechanism repair
   - **Impermeabilización:** Waterproofing treatment
   - **Diagnóstico completo:** Full electrical and mechanical diagnostic
-  - **Luces y reflectantes:** Light and reflector replacement
+   - **Luces y reflectantes:** Light and reflector replacement
+
+### 5. Inspección y Presupuesto (Inspection & Custom Quote)
+
+- **ID:** `inspection` (virtual platform service, not stored in the `services` collection)
+- **Slug:** `inspeccion-y-presupuesto`
+- **Category:** `inspection`
+- **Description (ES):** Evaluamos tu scooter, revisamos su estado y armamos un presupuesto personalizado según el trabajo que necesites. Ideal si tu modelo no aparece en el catálogo.
+- **Estimated Duration:** 60 minutes
+- **Price:** $350 UYU — fixed platform price, paid 100% online at booking time
+- **Requires Disclaimer:** ❌ No
+- **When it is offered:** Only when the customer selects **"Modelo no listado"** (`modelo-no-listado`) in the booking wizard's model step. It is valid for any brand/model not present in the catalog.
+- **Payment rule:** The full $350 is charged online when the booking is created. There is no balance to pay the technician (`basePrice = 0`, `serviceFee = 350`). The platform manages the technician payout outside the booking flow.
+- **What's Included:**
+  - Evaluation of the equipment's mechanical/electrical condition
+  - Assessment of the points requested by the customer
+  - Personalized quote with recommended work and parts
+- **Technician assignment:** Any approved, active technician can perform the inspection; it does not require a per-model price in the technician's pricing matrix.
 
 ## Service Display Format (UI)
 

@@ -12,7 +12,7 @@ import { assertTrustedOrigin } from "@/lib/security"
 const serviceBaseSchema = z.object({
   name: z.string().min(2, "El nombre debe tener al menos 2 caracteres").max(80),
   description: z.string().min(20, "La descripción debe tener al menos 20 caracteres").max(500),
-  category: z.enum(["speed-limit", "firmware", "cruise-control", "maintenance"]),
+  category: z.enum(["speed-limit", "firmware", "cruise-control", "maintenance", "inspection"]),
   estimatedDuration: z.number().int().min(15).max(480),
   requiresDisclaimer: z.boolean(),
   isActive: z.boolean().default(true),

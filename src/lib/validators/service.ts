@@ -5,6 +5,7 @@ export const serviceCategorySchema = z.enum([
   "firmware",
   "cruise-control",
   "maintenance",
+  "inspection",
 ])
 
 export const createServiceSchema = z.object({

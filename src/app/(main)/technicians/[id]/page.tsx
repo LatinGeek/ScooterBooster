@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import {
   CheckCircle,
   ChevronLeft,
+  ClipboardCheck,
   Clock,
   Cpu,
   Gauge,
@@ -35,6 +36,7 @@ const SERVICE_ICONS: Record<string, React.ElementType> = {
   firmware: Cpu,
   "cruise-control": Navigation,
   maintenance: Wrench,
+  inspection: ClipboardCheck,
 }
 
 const DAY_LABELS: Record<string, string> = {

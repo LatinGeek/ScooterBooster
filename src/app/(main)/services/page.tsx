@@ -1,6 +1,15 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Gauge, Cpu, Navigation, Wrench, Clock, AlertTriangle, ChevronRight } from "lucide-react"
+import {
+  Gauge,
+  Cpu,
+  Navigation,
+  Wrench,
+  Clock,
+  AlertTriangle,
+  ChevronRight,
+  ClipboardCheck,
+} from "lucide-react"
 import { getActiveServices } from "@/lib/db/services"
 import type { Service } from "@/types"
 
@@ -17,6 +26,7 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
   firmware: Cpu,
   "cruise-control": Navigation,
   maintenance: Wrench,
+  inspection: ClipboardCheck,
 }
 
 const CATEGORY_PRICE_RANGES: Record<string, string> = {
@@ -24,6 +34,7 @@ const CATEGORY_PRICE_RANGES: Record<string, string> = {
   firmware: "Desde $1.000 UYU",
   "cruise-control": "Desde $1.200 UYU",
   maintenance: "Desde $800 UYU",
+  inspection: "Desde $350 UYU",
 }
 
 export default async function ServicesPage() {

@@ -180,7 +180,7 @@ export async function POST(request: NextRequest) {
   "name": "string",
   "slug": "string",
   "description": "string (Spanish)",
-  "category": "speed-limit | firmware | cruise-control | maintenance",
+  "category": "speed-limit | firmware | cruise-control | maintenance | inspection",
   "estimatedDuration": "number (minutes)",
   "requiresDisclaimer": "boolean",
   "isActive": "boolean"
@@ -208,6 +208,13 @@ export async function POST(request: NextRequest) {
   "updatedAt": "timestamp"
 }
 ```
+
+### Virtual inspection booking (unlisted models)
+
+- `scooterModelId: "modelo-no-listado"` and `serviceId: "inspection"` are reserved virtual IDs defined in `src/lib/inspection-service.ts`. They are **not** Firestore documents; `getModelById` / `getServiceById` return built-in records for them.
+- Always used together (booking API rejects mixed pairs). Price is $350 fully paid online: `basePrice: 0`, `serviceFee: 350`, `totalPrice: 350`.
+- Any approved active technician can perform it; no pricing-matrix entry is required. Use `isInspectionBooking`, `isInspectionServiceId`, `isUnlistedModelId` and `isFullPaymentBooking` instead of comparing raw strings.
+- If you add a service category, update the `ServiceCategory` union in `src/types/index.ts` plus every category label/icon map.
 
 ### reviews
 

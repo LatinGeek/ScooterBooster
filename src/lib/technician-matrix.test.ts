@@ -125,4 +125,47 @@ describe("technician-matrix", () => {
       )
     ).toBe(false)
   })
+
+  it("books inspection for an unlisted model with any technician and no technician price", () => {
+    const genericTechnician = {
+      pricingMatrix: undefined,
+      pricing: {},
+      services: [],
+      supportedBrands: [],
+    }
+
+    expect(
+      isTechnicianCompatibleForBooking(
+        genericTechnician,
+        "inspection",
+        "modelo-no-listado"
+      )
+    ).toBe(true)
+    expect(
+      isTechnicianCompatibleForBooking(
+        genericTechnician,
+        "inspection",
+        "xiaomi-mi5-gen3",
+        "xiaomi"
+      )
+    ).toBe(false)
+    expect(
+      isTechnicianCompatibleForBooking(
+        genericTechnician,
+        "maintenance",
+        "modelo-no-listado",
+        "unlisted-brand"
+      )
+    ).toBe(false)
+    expect(
+      getTechnicianBookingPrice(genericTechnician, "inspection", "modelo-no-listado")
+    ).toBe(0)
+    expect(
+      isServiceAvailableFromAnyTechnicianForBooking(
+        [genericTechnician],
+        "inspection",
+        "modelo-no-listado"
+      )
+    ).toBe(true)
+  })
 })

@@ -370,3 +370,14 @@
 
 - **Speed-limit pricing can be copied from any Xiaomi source model:** `scripts/enable-xiaomi-speed-limit.ts` now accepts `--source <modelId>` (default `xiaomi-6-standard`) and copies that model's booking fee plus each active technician's speed-limit price to the named targets. Used to enable `xiaomi-6-max` from `xiaomi-6-ultra` (3000 UYU price, 500 UYU booking fee) while keeping its other services.
   - Affected files: `scripts/enable-xiaomi-speed-limit.ts`, `scripts/seed.ts`
+
+## 2026-12-22
+
+- **"Modelo no listado" is a reserved virtual model, not a catalog document:** `UNLISTED_MODEL_ID = "modelo-no-listado"` and `INSPECTION_SERVICE_ID = "inspection"` live in `src/lib/inspection-service.ts`. `getModelById()` / `getServiceById()` return the built-in records for those IDs so booking detail, dashboards, payment-link retries and emails keep working without a Firestore migration. Do not add them to the seed or catalog lists.
+  - Affected files: `src/lib/inspection-service.ts`, `src/lib/db/models.ts`, `src/lib/db/services.ts`, `src/lib/technician-matrix.ts`
+
+- **Inspection for unlisted models is fully paid online and technician-free pay:** The booking stores `basePrice = 0`, `serviceFee = 350`, `totalPrice = 350`; MercadoPago charges `serviceFee`, so the whole $350 is collected at booking time. Any approved active technician is compatible with the `inspection` × `modelo-no-listado` pair; `getTechnicianBookingPrice()` returns 0 for it. The API rejects mixed pairs (unlisted model + regular service, or inspection + listed model).
+  - Affected files: `src/app/api/bookings/route.ts`, `src/lib/technician-matrix.ts`, `src/app/(main)/booking/new/booking-wizard.tsx`, `src/lib/inspection-service.ts`
+
+- **Service category union now includes `"inspection"`:** Every exhaustive category map (admin services form, validators/service schema, service cards, service detail guide, stock icons, `formatServiceLabel`) needs the new key; type-check catches the Record maps but not plain lookup objects.
+  - Affected files: `src/types/index.ts`, `src/lib/validators/service.ts`, `src/app/api/admin/catalog/services/route.ts`, `src/app/admin/services/services-client.tsx`, `src/app/(main)/services/page.tsx`, `src/app/(main)/services/[slug]/page.tsx`, `src/components/service-card.tsx`

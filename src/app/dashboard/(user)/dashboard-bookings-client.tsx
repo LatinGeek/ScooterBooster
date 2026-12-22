@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
@@ -19,6 +19,7 @@ import {
 import { BookingReviewDialog } from "@/components/booking-review-dialog"
 import { Button } from "@/components/ui/button"
 import { getFirebaseDb } from "@/lib/firebase"
+import { isFullPaymentBooking } from "@/lib/inspection-service"
 import { buildWhatsAppUrl, WA_MESSAGES } from "@/lib/messages"
 import { canUserReviewBooking } from "@/lib/review-eligibility"
 import type { Booking, BookingStatus, ScooterModel, Service, Technician } from "@/types"
@@ -123,22 +124,31 @@ function isPastScheduledDate(booking: Booking): boolean {
 }
 
 function getPaymentLabel(booking: Booking) {
-  if (booking.paymentStatus === "paid") return "Reserva paga"
-  if (booking.paymentStatus === "refunded") return "Reserva reembolsada"
-  return "Reserva pendiente"
+  const fullPayment = isFullPaymentBooking(booking)
+  if (booking.paymentStatus === "paid") return fullPayment ? "Pago online completo" : "Reserva paga"
+  if (booking.paymentStatus === "refunded") {
+    return fullPayment ? "Pago online reembolsado" : "Reserva reembolsada"
+  }
+  return fullPayment ? "Pago online pendiente" : "Reserva pendiente"
 }
 
 function getNextStepCopy(booking: Booking) {
+  const fullPayment = isFullPaymentBooking(booking)
+
   switch (booking.status) {
     case "pending":
       if (isPastScheduledDate(booking)) {
         return "La fecha de esta reserva ya pasó y ya no admite pago online."
       }
       return booking.paymentLinkUrl
-        ? "Falta completar el pago de la reserva online para confirmar el turno."
+        ? fullPayment
+          ? "Falta completar el pago total online para confirmar el turno."
+          : "Falta completar el pago de la reserva online para confirmar el turno."
         : "La reserva está creada y esperando el link de pago."
     case "confirmed":
-      return "Ya está confirmada. Coordiná con el técnico los detalles finales y el pago del servicio."
+      return fullPayment
+        ? "Ya está confirmada y pagada. Coordiná con el técnico el día y lugar de la inspección."
+        : "Ya está confirmada. Coordiná con el técnico los detalles finales y el pago del servicio."
     case "in_progress":
       return "El técnico ya marcó el servicio como en curso."
     case "completed":
@@ -225,7 +235,9 @@ function BookingCard({
         </span>
         <span className="flex items-center gap-1.5">
           <CreditCard className="h-4 w-4 shrink-0 text-[#10b981]" />
-          Pendiente con técnico: {formatPrice(booking.basePrice)}
+          {isFullPaymentBooking(booking)
+            ? `Pago total online: ${formatPrice(booking.serviceFee)}`
+            : `Pendiente con técnico: ${formatPrice(booking.basePrice)}`}
         </span>
       </div>
 
@@ -242,7 +254,11 @@ function BookingCard({
                 ? "bg-amber-50 text-amber-700"
                 : "bg-amber-50 text-amber-700"
           }`}>
-            {booking.paymentStatus === "paid" ? "✓ Reserva paga" : getPaymentLabel(booking)}
+            {booking.paymentStatus === "paid"
+              ? isFullPaymentBooking(booking)
+                ? "✓ Pago completo"
+                : "✓ Reserva paga"
+              : getPaymentLabel(booking)}
           </span>
         </div>
       </div>

@@ -6,6 +6,7 @@ import { existsSync, statSync } from "node:fs"
 import path from "node:path"
 
 import { adminDb } from "@/lib/firebase-admin"
+import { UNLISTED_MODEL_ID, UNLISTED_SCOOTER_MODEL } from "@/lib/inspection-service"
 import { slugify } from "@/lib/slugs"
 import type { ScooterModel } from "@/types"
 
@@ -106,6 +107,10 @@ export async function getModelBySlug(slug: string): Promise<ScooterModel | null>
 
 /** Get a single model by ID */
 export async function getModelById(id: string): Promise<ScooterModel | null> {
+  if (id === UNLISTED_MODEL_ID) {
+    return UNLISTED_SCOOTER_MODEL
+  }
+
   const doc = await adminDb.collection(COLLECTION).doc(id).get()
   if (!doc.exists) return null
   return docToScooterModel(doc.id, doc.data()!)

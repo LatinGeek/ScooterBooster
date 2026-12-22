@@ -4,6 +4,7 @@ import type { ButtonHTMLAttributes } from "react"
 import { act, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { BookingDetailClient } from "@/app/(main)/booking/[id]/booking-detail-client"
+import { INSPECTION_SERVICE, UNLISTED_SCOOTER_MODEL } from "@/lib/inspection-service"
 import type { Booking, ScooterModel, Service, Technician } from "@/types"
 
 const mocks = vi.hoisted(() => ({
@@ -262,5 +263,32 @@ describe("BookingDetailClient", () => {
     expect(
       button.compareDocumentPosition(timelineHeading) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
+  })
+
+  it("presents inspection bookings as fully paid online with no technician balance", () => {
+    render(
+      <BookingDetailClient
+        booking={createBooking({
+          serviceId: "inspection",
+          scooterModelId: "modelo-no-listado",
+          status: "confirmed",
+          paymentStatus: "paid",
+          paymentId: "payment-inspection",
+          basePrice: 0,
+          serviceFee: 350,
+          totalPrice: 350,
+        })}
+        technician={technician}
+        service={INSPECTION_SERVICE}
+        scooterModel={UNLISTED_SCOOTER_MODEL}
+        role="user"
+        userId="user-1"
+      />
+    )
+
+    expect(screen.getByText("Pago online (100%)")).toBeTruthy()
+    expect(screen.getAllByText("Pago online completo").length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/no tenés saldo pendiente/i).length).toBeGreaterThan(0)
+    expect(screen.queryByText("Pago al técnico")).toBeNull()
   })
 })

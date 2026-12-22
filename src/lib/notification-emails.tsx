@@ -24,7 +24,11 @@ interface BookingEmailBase {
 }
 
 export async function sendBookingCreatedEmail(
-  input: BookingEmailBase & { serviceFee: string; technicianPrice: string }
+  input: BookingEmailBase & {
+    serviceFee: string
+    technicianPrice: string
+    fullPayment?: boolean
+  }
 ) {
   return sendEmail({
     to: input.to,
@@ -36,7 +40,9 @@ export async function sendBookingCreatedEmail(
   })
 }
 
-export async function sendBookingConfirmedEmail(input: BookingEmailBase) {
+export async function sendBookingConfirmedEmail(
+  input: BookingEmailBase & { fullPayment?: boolean }
+) {
   return sendEmail({
     to: input.to,
     subject: "Tu reserva ya está confirmada",

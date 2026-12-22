@@ -162,6 +162,14 @@ interface BookingDoc {
 }
 ```
 
+> **Virtual inspection booking:** `scooterModelId: "modelo-no-listado"` and
+> `serviceId: "inspection"` are reserved virtual IDs that are not stored in
+> `scooterModels` / `services`. `getModelById()` and `getServiceById()` resolve
+> them to built-in records. For these bookings `basePrice` is `0`, `serviceFee`
+> is `350`, and `totalPrice` is `350` because the whole inspection is charged
+> online at booking time. The API rejects any other pairing of these IDs with
+> regular models/services.
+
 **Indexes:**
 
 - `userId` + `createdAt` (user's booking history)

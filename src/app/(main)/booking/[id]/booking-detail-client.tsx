@@ -21,6 +21,7 @@ import { BookingReviewDialog } from "@/components/booking-review-dialog"
 import { Button } from "@/components/ui/button"
 import { trackAnalyticsEventOncePerSession } from "@/lib/analytics"
 import { BOOKING_TIME_ZONE } from "@/lib/booking-schedule"
+import { isFullPaymentBooking } from "@/lib/inspection-service"
 import { buildWhatsAppUrl, WA_MESSAGES } from "@/lib/messages"
 import { canUserReviewBooking } from "@/lib/review-eligibility"
 import type { Booking, BookingStatus, Technician, Service, ScooterModel } from "@/types"
@@ -132,13 +133,23 @@ function isPastScheduledDate(booking: Booking) {
 }
 
 function getPaymentBadge(booking: Booking) {
+  const fullPayment = isFullPaymentBooking(booking)
   if (booking.paymentStatus === "paid") {
-    return { label: "Reserva online paga", tone: "text-[#065f46] bg-[#d1fae5]" }
+    return {
+      label: fullPayment ? "Pago online completo" : "Reserva online paga",
+      tone: "text-[#065f46] bg-[#d1fae5]",
+    }
   }
   if (booking.paymentStatus === "refunded") {
-    return { label: "Reserva online reembolsada", tone: "text-amber-700 bg-amber-50" }
+    return {
+      label: fullPayment ? "Pago online reembolsado" : "Reserva online reembolsada",
+      tone: "text-amber-700 bg-amber-50",
+    }
   }
-  return { label: "Reserva online pendiente", tone: "text-amber-700 bg-amber-50" }
+  return {
+    label: fullPayment ? "Pago online pendiente" : "Reserva online pendiente",
+    tone: "text-amber-700 bg-amber-50",
+  }
 }
 
 function getTimelineStepState(target: BookingStatus, booking: Booking) {
@@ -158,10 +169,12 @@ function getTimelineStepState(target: BookingStatus, booking: Booking) {
 }
 
 function getBookingGuidance(booking: Booking, paymentReturnStatus?: string) {
+  const fullPayment = isFullPaymentBooking(booking)
+
   if (paymentReturnStatus === "success" && booking.paymentStatus !== "paid") {
     return {
       title: "Estamos validando tu pago",
-      body: "Mercado Pago ya nos devolvió al sitio, pero la confirmación final de la reserva online puede tardar unos segundos. Si este estado no cambia, refrescá la página.",
+      body: `Mercado Pago ya nos devolvió al sitio, pero la confirmación final del ${fullPayment ? "pago total" : "pago de la reserva online"} puede tardar unos segundos. Si este estado no cambia, refrescá la página.`,
     }
   }
 
@@ -182,14 +195,18 @@ function getBookingGuidance(booking: Booking, paymentReturnStatus?: string) {
 
     return {
       title: "Te falta completar el pago",
-      body: "La reserva ya quedó creada. Cuando Mercado Pago confirme el cobro de la reserva online, la pasamos a confirmada automáticamente.",
+      body: fullPayment
+        ? "La reserva ya quedó creada. Cuando Mercado Pago confirme el pago total, la pasamos a confirmada automáticamente."
+        : "La reserva ya quedó creada. Cuando Mercado Pago confirme el cobro de la reserva online, la pasamos a confirmada automáticamente.",
     }
   }
 
   if (booking.status === "confirmed") {
     return {
       title: "Tu turno ya está confirmado",
-      body: "Ahora solo queda coordinar con el técnico cualquier detalle final, incluido el pago del servicio por fuera de ScooterBooster.",
+      body: fullPayment
+        ? "Ahora solo queda coordinar con el técnico el día y lugar de la inspección. Ya pagaste el total online, así que no tenés saldo pendiente."
+        : "Ahora solo queda coordinar con el técnico cualquier detalle final, incluido el pago del servicio por fuera de ScooterBooster.",
     }
   }
 
@@ -233,15 +250,21 @@ function PaymentReturnBanner({
   if (!status && !showPendingSync) return null
 
   if (status === "success" && booking.paymentStatus === "paid") {
+    const fullPayment = isFullPaymentBooking(booking)
     return (
       <div className="mb-6 rounded-2xl border border-[#a7f3d0] bg-[#ecfdf5] p-4">
         <div className="flex items-start gap-3">
           <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#10b981]" />
           <div>
-            <p className="font-semibold text-[#065f46]">Pago acreditado y reserva confirmada</p>
+            <p className="font-semibold text-[#065f46]">
+              {fullPayment
+                ? "Pago total acreditado y reserva confirmada"
+                : "Pago acreditado y reserva confirmada"}
+            </p>
             <p className="mt-1 text-sm text-[#047857]">
-              Ya quedó registrado en ScooterBooster. Más abajo tenés el contacto del técnico para
-              coordinar el servicio y su pago directo.
+              {fullPayment
+                ? "Ya quedó registrado en ScooterBooster. Más abajo tenés el contacto del técnico para coordinar la inspección. No tenés saldo pendiente."
+                : "Ya quedó registrado en ScooterBooster. Más abajo tenés el contacto del técnico para coordinar el servicio y su pago directo."}
             </p>
           </div>
         </div>
@@ -766,29 +789,50 @@ export function BookingDetailClient({
             Precio
           </p>
           <div className="space-y-1.5 text-sm">
-            <div className="flex justify-between text-[#6b7280]">
-              <span>Pago al técnico</span>
-              <span>{formatUYU(booking.basePrice)}</span>
-            </div>
-            <div className="flex justify-between text-[#6b7280]">
-              <span>Reserva online</span>
-              <span>{formatUYU(booking.serviceFee)}</span>
-            </div>
-            <div className="flex justify-between border-t border-[#e5e7eb] pt-2 font-bold text-[#111827]">
-              <span>Total de referencia</span>
-              <span className="text-[#10b981]">{formatUYU(booking.totalPrice)}</span>
-            </div>
-            <p className="pt-2 text-xs text-[#6b7280]">
-              ScooterBooster cobra solo la reserva online. El pago del servicio al técnico se
-              coordina directamente con él.
-            </p>
+            {isFullPaymentBooking(booking) ? (
+              <>
+                <div className="flex justify-between text-[#6b7280]">
+                  <span>Pago online (100%)</span>
+                  <span>{formatUYU(booking.serviceFee)}</span>
+                </div>
+                <div className="flex justify-between border-t border-[#e5e7eb] pt-2 font-bold text-[#111827]">
+                  <span>Total</span>
+                  <span className="text-[#10b981]">{formatUYU(booking.totalPrice)}</span>
+                </div>
+                <p className="pt-2 text-xs text-[#6b7280]">
+                  El pago de la inspección se realiza completo al reservar. No tenés saldo pendiente
+                  con el técnico.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="flex justify-between text-[#6b7280]">
+                  <span>Pago al técnico</span>
+                  <span>{formatUYU(booking.basePrice)}</span>
+                </div>
+                <div className="flex justify-between text-[#6b7280]">
+                  <span>Reserva online</span>
+                  <span>{formatUYU(booking.serviceFee)}</span>
+                </div>
+                <div className="flex justify-between border-t border-[#e5e7eb] pt-2 font-bold text-[#111827]">
+                  <span>Total de referencia</span>
+                  <span className="text-[#10b981]">{formatUYU(booking.totalPrice)}</span>
+                </div>
+                <p className="pt-2 text-xs text-[#6b7280]">
+                  ScooterBooster cobra solo la reserva online. El pago del servicio al técnico se
+                  coordina directamente con él.
+                </p>
+              </>
+            )}
           </div>
         </div>
 
         <div className="px-4 py-3">
           <div className="flex items-center gap-2 text-sm">
             <CreditCard className="h-4 w-4 text-[#10b981]" />
-            <span className="text-[#6b7280]">Estado de la reserva online:</span>
+            <span className="text-[#6b7280]">
+              {isFullPaymentBooking(booking) ? "Estado del pago online:" : "Estado de la reserva online:"}
+            </span>
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${paymentBadge.tone}`}>
               {paymentBadge.label}
             </span>

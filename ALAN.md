@@ -33,6 +33,7 @@ We are currently in **active build phase**. Alan executes autonomously following
 2. **Firmware Updates** — Flash latest or custom firmware
 3. **Cruise Control** — Add or configure cruise control functionality
 4. **Maintenance** — General maintenance, tire changes, brake adjustments, battery diagnostics
+5. **Inspection & Custom Quote** — For unlisted models ("Modelo no listado"): fixed $350 UYU paid 100% online at booking; includes equipment evaluation and a personalized quote (no balance paid to the technician)
 
 ### Monetization
 

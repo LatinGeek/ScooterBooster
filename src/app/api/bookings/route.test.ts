@@ -507,6 +507,125 @@ describe("/api/bookings", () => {
       })
     )
   })
-})
 
+  it("creates a fully online $350 inspection booking for an unlisted model", async () => {
+    mocks.getTechnicianById.mockResolvedValue({
+      id: "tech-1",
+      isApproved: true,
+      isActive: true,
+      services: [],
+      pricingMatrix: undefined,
+      pricing: {},
+    })
+    mocks.createBooking.mockResolvedValue({
+      id: "booking-inspection",
+      serviceFee: 350,
+      totalPrice: 350,
+    })
+    mocks.createPaymentLink.mockResolvedValue({
+      preferenceId: "pref-inspection",
+      initPoint: "https://mp.test/pay/inspection",
+      expiresAt: "2026-04-20T12:00:00.000Z",
+    })
+
+    const response = await POST(
+      createJsonRequest({
+        technicianId: "tech-1",
+        serviceId: "inspection",
+        scooterModelId: "modelo-no-listado",
+        scheduledDate: "2026-04-20T15:00:00.000Z",
+        notes: "Scooter marca X, quiero evaluar batería y controller",
+      })
+    )
+    const json = (await response.json()) as {
+      success: boolean
+      data: { booking: { id: string; paymentLinkUrl: string | null } }
+    }
+
+    expect(response.status).toBe(201)
+    expect(json.success).toBe(true)
+    expect(json.data.booking.paymentLinkUrl).toBe("https://mp.test/pay/inspection")
+    expect(mocks.getServiceById).not.toHaveBeenCalled()
+    expect(mocks.getModelById).not.toHaveBeenCalled()
+    expect(mocks.calculatePricing).not.toHaveBeenCalled()
+    expect(mocks.createBooking).toHaveBeenCalledWith(
+      expect.objectContaining({
+        technicianId: "tech-1",
+        serviceId: "inspection",
+        scooterModelId: "modelo-no-listado",
+        basePrice: 0,
+        serviceFee: 350,
+        totalPrice: 350,
+        notes: "Scooter marca X, quiero evaluar batería y controller",
+      })
+    )
+    expect(mocks.createPaymentLink).toHaveBeenCalledWith({
+      bookingId: "booking-inspection",
+      serviceName: "Inspección y Presupuesto",
+      scooterModelName: "Modelo no listado",
+      serviceFee: 350,
+    })
+  })
+
+  it("rejects an unlisted model paired with a regular service", async () => {
+    const response = await POST(
+      createJsonRequest({
+        technicianId: "tech-1",
+        serviceId: "maintenance",
+        scooterModelId: "modelo-no-listado",
+        scheduledDate: "2026-04-20T15:00:00.000Z",
+      })
+    )
+    const json = (await response.json()) as { success: boolean; error: string }
+
+    expect(response.status).toBe(400)
+    expect(json.success).toBe(false)
+    expect(json.error).toContain("solo está disponible el servicio de inspección")
+    expect(mocks.createBooking).not.toHaveBeenCalled()
+    expect(mocks.getTechnicianById).not.toHaveBeenCalled()
+  })
+
+  it("rejects the inspection service paired with a listed model", async () => {
+    const response = await POST(
+      createJsonRequest({
+        technicianId: "tech-1",
+        serviceId: "inspection",
+        scooterModelId: "xiaomi-1s",
+        scheduledDate: "2026-04-20T15:00:00.000Z",
+      })
+    )
+    const json = (await response.json()) as { success: boolean; error: string }
+
+    expect(response.status).toBe(400)
+    expect(json.success).toBe(false)
+    expect(json.error).toContain("solo está disponible para 'Modelo no listado'")
+    expect(mocks.createBooking).not.toHaveBeenCalled()
+  })
+
+  it("requires an approved active technician for inspection bookings", async () => {
+    mocks.getTechnicianById.mockResolvedValue({
+      id: "tech-1",
+      isApproved: false,
+      isActive: true,
+      services: [],
+      pricingMatrix: undefined,
+      pricing: {},
+    })
+
+    const response = await POST(
+      createJsonRequest({
+        technicianId: "tech-1",
+        serviceId: "inspection",
+        scooterModelId: "modelo-no-listado",
+        scheduledDate: "2026-04-20T15:00:00.000Z",
+      })
+    )
+    const json = (await response.json()) as { success: boolean; error: string }
+
+    expect(response.status).toBe(404)
+    expect(json.success).toBe(false)
+    expect(json.error).toContain("Técnico no disponible")
+    expect(mocks.createBooking).not.toHaveBeenCalled()
+  })
+})
 

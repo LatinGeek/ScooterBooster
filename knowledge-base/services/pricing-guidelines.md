@@ -20,6 +20,14 @@
 | Brake Adjustment    | $500      | $1,200    | $700          |
 | Battery Diagnostic  | $400      | $1,000    | $600          |
 | Full Diagnostic     | $1,000    | $2,500    | $1,500        |
+| Inspection & Quote (unlisted model) | $350 | $350 | $350 |
+
+### Inspection exception (unlisted models)
+
+- The **Inspección y Presupuesto** service has a fixed **$350 UYU** price set by the platform.
+- The customer pays the **entire $350 online at booking time**; there is no balance to pay the technician.
+- Technicians do not set a price for this service. In booking data it is represented as `basePrice = 0`, `serviceFee = 350`, `totalPrice = 350`.
+- The service is only offered through the **"Modelo no listado"** option in the booking wizard; it is not stored in the `services` collection.
 
 ### Factors That Affect Pricing
 

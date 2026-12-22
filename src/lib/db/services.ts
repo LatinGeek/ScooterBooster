@@ -4,6 +4,7 @@
  */
 import { unstable_cache as nextCache } from "next/cache"
 import { adminDb } from "@/lib/firebase-admin"
+import { INSPECTION_SERVICE, INSPECTION_SERVICE_ID } from "@/lib/inspection-service"
 import { slugify } from "@/lib/slugs"
 import type { Service } from "@/types"
 
@@ -52,6 +53,10 @@ export async function getServiceBySlug(slug: string): Promise<Service | null> {
 
 /** Get a single service by ID */
 export async function getServiceById(id: string): Promise<Service | null> {
+  if (id === INSPECTION_SERVICE_ID) {
+    return INSPECTION_SERVICE
+  }
+
   const doc = await adminDb.collection(COLLECTION).doc(id).get()
   if (!doc.exists) return null
   return docToService(doc.id, doc.data()!)

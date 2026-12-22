@@ -9,6 +9,7 @@ import {
   Weight,
   Cpu,
   ChevronLeft,
+  ClipboardCheck,
   Gauge,
   Navigation,
   Wrench,
@@ -31,6 +32,7 @@ const SERVICE_ICONS: Record<string, React.ElementType> = {
   firmware: Cpu,
   "cruise-control": Navigation,
   maintenance: Wrench,
+  inspection: ClipboardCheck,
 }
 
 export async function generateMetadata({

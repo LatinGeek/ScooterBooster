@@ -26,6 +26,7 @@ const SERVICE_CATEGORIES: Array<{ value: Service["category"]; label: string }> =
   { value: "firmware", label: "Firmware" },
   { value: "cruise-control", label: "Control de crucero" },
   { value: "speed-limit", label: "Deslimitación" },
+  { value: "inspection", label: "Inspección" },
 ]
 
 export function AdminServicesClient({ services: initialServices }: Props) {

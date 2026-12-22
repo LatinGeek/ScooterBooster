@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { AlertTriangle, Clock, Cpu, Gauge, Navigation, Wrench } from "lucide-react"
+import { AlertTriangle, ClipboardCheck, Clock, Cpu, Gauge, Navigation, Wrench } from "lucide-react"
 import type { Service } from "@/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,6 +10,7 @@ const categoryIcons = {
   firmware: Cpu,
   "cruise-control": Navigation,
   maintenance: Wrench,
+  inspection: ClipboardCheck,
 } as const
 
 const categoryLabels = {
@@ -17,6 +18,7 @@ const categoryLabels = {
   firmware: "Firmware",
   "cruise-control": "Control de crucero",
   maintenance: "Mantenimiento",
+  inspection: "Inspección",
 } as const
 
 interface ServiceCardProps {
@@ -77,4 +79,3 @@ export function ServiceCard({ service, basePrice }: ServiceCardProps) {
     </Card>
   )
 }
-

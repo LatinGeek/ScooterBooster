@@ -1,3 +1,9 @@
+import {
+  getInspectionPricing,
+  isInspectionBooking,
+  isInspectionServiceId,
+  isUnlistedModelId,
+} from "@/lib/inspection-service"
 import type { ServicePricing, Technician, TechnicianModelPricing } from "@/types"
 
 export function hasTechnicianMatrix(
@@ -74,6 +80,12 @@ export function getTechnicianBookingPrice(
   serviceId: string,
   modelId: string
 ): number | null {
+  if (isInspectionBooking(serviceId, modelId)) {
+    // Inspection is a platform-managed service: the whole price is paid online
+    // and the technician has no balance to collect at the appointment.
+    return getInspectionPricing().basePrice
+  }
+
   if (hasTechnicianMatrix(technician.pricingMatrix)) {
     return getPriceForBooking(technician.pricingMatrix, serviceId, modelId)
   }
@@ -128,6 +140,12 @@ export function isTechnicianCompatibleForBooking(
   modelId: string,
   modelBrandId?: string
 ): boolean {
+  if (isInspectionServiceId(serviceId) || isUnlistedModelId(modelId)) {
+    // Inspection for an unlisted model can be performed by any approved active
+    // technician; every other combination with these reserved IDs is invalid.
+    return isInspectionBooking(serviceId, modelId)
+  }
+
   if (hasTechnicianMatrix(technician.pricingMatrix)) {
     return isTechnicianCompatible(technician.pricingMatrix, serviceId, modelId)
   }

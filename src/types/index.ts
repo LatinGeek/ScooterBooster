@@ -96,7 +96,12 @@ export interface ScooterSpecs {
   weight: number
 }
 
-export type ServiceCategory = "speed-limit" | "firmware" | "cruise-control" | "maintenance"
+export type ServiceCategory =
+  | "speed-limit"
+  | "firmware"
+  | "cruise-control"
+  | "maintenance"
+  | "inspection"
 
 export interface Service {
   id: string

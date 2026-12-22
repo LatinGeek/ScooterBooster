@@ -1,7 +1,16 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { AlertTriangle, ChevronLeft, Clock, Cpu, Gauge, Navigation, Wrench } from "lucide-react"
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ClipboardCheck,
+  Clock,
+  Cpu,
+  Gauge,
+  Navigation,
+  Wrench,
+} from "lucide-react"
 import { getActiveBrands } from "@/lib/db/brands"
 import { getModelsByService } from "@/lib/db/models"
 import { getServiceBySlug } from "@/lib/db/services"
@@ -17,6 +26,7 @@ const SERVICE_ICONS: Record<string, React.ElementType> = {
   firmware: Cpu,
   "cruise-control": Navigation,
   maintenance: Wrench,
+  inspection: ClipboardCheck,
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -24,6 +34,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   firmware: "Firmware",
   "cruise-control": "Control de crucero",
   maintenance: "Mantenimiento",
+  inspection: "Inspección",
 }
 
 const SERVICE_GUIDES: Record<
@@ -153,6 +164,36 @@ const SERVICE_GUIDES: Record<
         question: "¿Sirve aunque el scooter parezca estar bien?",
         answer:
           "Sí, porque muchas holguras, desgastes y caídas de rendimiento se detectan antes de que se transformen en una falla cara o insegura.",
+      },
+    ],
+  },
+  inspection: {
+    priceRange: "$350 UYU (pago total online)",
+    included: [
+      "Evaluación del estado mecánico, eléctrico y de batería del equipo.",
+      "Revisión de los puntos que el cliente pida evaluar antes de intervenir.",
+      "Presupuesto personalizado con las tareas y repuestos recomendados.",
+    ],
+    whenYouNeedIt: [
+      "Si tu scooter no aparece en el catálogo y querés una evaluación profesional.",
+      "Si necesitás un presupuesto a medida antes de decidir un servicio o una compra.",
+      "Si el equipo tiene una falla que todavía no sabés cómo resolver.",
+    ],
+    beforeBooking: [
+      "Contá en las notas qué marca y modelo es y qué querés evaluar.",
+      "Llevá el scooter con batería suficiente para probarlo.",
+      "El pago de la inspección se realiza completo al reservar, sin saldo con el técnico.",
+    ],
+    faqs: [
+      {
+        question: "¿El presupuesto se cobra aparte?",
+        answer:
+          "No. Por $350 se realiza la inspección y se entrega un presupuesto personalizado. Si luego contratás el trabajo, el técnico te confirma el precio antes de avanzar.",
+      },
+      {
+        question: "¿Sirve para cualquier marca o modelo?",
+        answer:
+          "Sí. Es la opción pensada para equipos que no están listados en el catálogo. Mencioná las características en las notas de la reserva.",
       },
     ],
   },

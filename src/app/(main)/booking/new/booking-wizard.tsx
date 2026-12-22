@@ -38,6 +38,15 @@ import {
   parseUruguayBookingTime,
 } from "@/lib/booking-schedule"
 import { calculatePricing } from "@/lib/pricing"
+import {
+  INSPECTION_PRICE,
+  INSPECTION_SERVICE,
+  INSPECTION_SERVICE_ID,
+  isInspectionServiceId,
+  isUnlistedModelId,
+  UNLISTED_MODEL_ID,
+  UNLISTED_SCOOTER_MODEL,
+} from "@/lib/inspection-service"
 import { slugify } from "@/lib/slugs"
 import {
   getPriceForBooking,
@@ -260,13 +269,16 @@ function StepScooter({
   models,
   selected,
   onSelect,
+  onSelectUnlisted,
 }: {
   brands: ScooterBrand[]
   models: ScooterModel[]
   selected: string
   onSelect: (id: string) => void
+  onSelectUnlisted: () => void
 }) {
   const selectedModel = models.find((model) => model.id === selected)
+  const selectedUnlisted = isUnlistedModelId(selected)
   const [selectedBrandId, setSelectedBrandId] = useState(selectedModel?.brandId ?? "")
 
   const modelsByBrand = models.reduce<Record<string, ScooterModel[]>>((acc, model) => {
@@ -382,6 +394,45 @@ function StepScooter({
         </div>
       </div>
 
+      <div className="space-y-3">
+        <p className="text-sm leading-6 text-[#6b7280]">
+          ¿Tu scooter no aparece en la lista? Podés reservar una inspección para cualquier
+          modelo.
+        </p>
+        <button
+          type="button"
+          onClick={onSelectUnlisted}
+          aria-pressed={selectedUnlisted}
+          className={`group flex w-full items-center gap-4 rounded-2xl border p-4 text-left shadow-sm transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#10b981] focus-visible:outline-none ${
+            selectedUnlisted
+              ? "border-[#10b981] bg-[#d1fae5]"
+              : "border-[#e5e7eb] bg-white hover:-translate-y-0.5 hover:border-[#10b981] hover:shadow-md"
+          }`}
+        >
+          <div
+            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl ${
+              selectedUnlisted ? "bg-[#10b981] text-white" : "bg-[#f0fdf4] text-[#10b981]"
+            }`}
+          >
+            <ClipboardCheck className="h-6 w-6" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-[#111827]">Modelo no listado</p>
+            <p className="mt-0.5 text-sm text-[#6b7280]">
+              Evaluamos tu equipo y armamos un presupuesto personalizado.
+            </p>
+            <p className="mt-1 text-sm font-semibold text-[#059669]">
+              Inspección y presupuesto · {formatUYU(INSPECTION_PRICE)} · Pago total online
+            </p>
+          </div>
+          {selectedUnlisted ? (
+            <Check className="h-5 w-5 shrink-0 text-[#10b981]" />
+          ) : (
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#9ca3af] transition-colors group-hover:text-[#10b981]" />
+          )}
+        </button>
+      </div>
+
       {brandsWithModels.length === 0 && (
         <p className="rounded-xl border border-[#e5e7eb] p-6 text-center text-[#6b7280]">
           No hay modelos disponibles por el momento.
@@ -440,7 +491,16 @@ function StepService({
       </div>
       {model && (
         <p className="text-sm leading-6 text-[#6b7280]">
-          Servicios disponibles para <strong>{model.name}</strong>
+          {isUnlistedModelId(model.id) ? (
+            <>
+              Para un <strong>modelo no listado</strong> ofrecemos una inspección con
+              presupuesto personalizado.
+            </>
+          ) : (
+            <>
+              Servicios disponibles para <strong>{model.name}</strong>
+            </>
+          )}
         </p>
       )}
       <div className="space-y-3">
@@ -503,6 +563,15 @@ function StepService({
                 >
                   Duracion estimada: {service.estimatedDuration} min
                 </p>
+                {isInspectionServiceId(service.id) && (
+                  <p
+                    className={`mt-1 text-sm font-semibold ${
+                      availabilityByServiceId[service.id] ? "text-[#059669]" : "text-[#cbd5e1]"
+                    }`}
+                  >
+                    {formatUYU(INSPECTION_PRICE)} · Pago total online
+                  </p>
+                )}
               </div>
               {selected === service.id && availabilityByServiceId[service.id] && (
                 <Check className="h-5 w-5 shrink-0 text-[#10b981]" />
@@ -885,12 +954,14 @@ function StepDateTime({
   technician,
   scheduledDate,
   notes,
+  isUnlistedModel,
   onDateChange,
   onNotesChange,
 }: {
   technician: Technician | undefined
   scheduledDate: string
   notes: string
+  isUnlistedModel: boolean
   onDateChange: (v: string) => void
   onNotesChange: (v: string) => void
 }) {
@@ -1036,7 +1107,11 @@ function StepDateTime({
             maxLength={500}
             value={notes}
             onChange={(e) => onNotesChange(e.target.value)}
-            placeholder="Ej: el scooter da error en el display o la bateria carga lento..."
+            placeholder={
+              isUnlistedModel
+                ? "Ej: marca, modelo, batería y qué querés evaluar o mejorar..."
+                : "Ej: el scooter da error en el display o la bateria carga lento..."
+            }
             className="mt-2 block w-full resize-none rounded-xl border border-[#d1d5db] bg-white px-4 py-3 text-sm text-[#111827] placeholder-[#9ca3af] focus:border-[#10b981] focus:ring-2 focus:ring-[#bbf7d0] focus:outline-none"
           />
           <p className="mt-1 text-right text-xs text-[#9ca3af]">{notes.length}/500</p>
@@ -1072,6 +1147,7 @@ function StepConfirm({
     bookingPrice !== null
       ? calculatePricing(bookingPrice, bookingFeeAmount)
       : { basePrice: 0, serviceFee: 0, totalPrice: 0 }
+  const fullPayment = isInspectionServiceId(service?.id)
 
   const scheduled = wizardState.scheduledDate
     ? new Intl.DateTimeFormat("es-UY", {
@@ -1110,22 +1186,42 @@ function StepConfirm({
         <Row label="Fecha y hora" value={scheduled} />
         {wizardState.notes && <Row label="Notas" value={wizardState.notes} />}
         <div className="px-4 py-3">
-          <div className="flex justify-between text-sm text-[#6b7280]">
-            <span>Pago al técnico</span>
-            <span>{formatUYU(basePrice)}</span>
-          </div>
-          <div className="flex justify-between text-sm text-[#6b7280]">
-            <span>Reserva online</span>
-            <span>{formatUYU(serviceFee)}</span>
-          </div>
-          <div className="mt-2 flex justify-between font-bold text-[#111827]">
-            <span>Total de referencia</span>
-            <span className="text-[#10b981]">{formatUYU(totalPrice)}</span>
-          </div>
-          <p className="mt-3 text-xs text-[#6b7280]">
-            Pagas {formatUYU(serviceFee)} ahora para confirmar la reserva. El saldo de{" "}
-            {formatUYU(basePrice)} se paga al momento de realizar el servicio.
-          </p>
+          {fullPayment ? (
+            <>
+              <div className="flex justify-between text-sm text-[#6b7280]">
+                <span>Pago online (100%)</span>
+                <span>{formatUYU(serviceFee)}</span>
+              </div>
+              <div className="mt-2 flex justify-between font-bold text-[#111827]">
+                <span>Total</span>
+                <span className="text-[#10b981]">{formatUYU(totalPrice)}</span>
+              </div>
+              <p className="mt-3 text-xs text-[#6b7280]">
+                Pagás {formatUYU(totalPrice)} ahora al reservar. La inspección incluye la
+                evaluación del equipo y un presupuesto personalizado; no tenés saldo pendiente con
+                el técnico.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between text-sm text-[#6b7280]">
+                <span>Pago al técnico</span>
+                <span>{formatUYU(basePrice)}</span>
+              </div>
+              <div className="flex justify-between text-sm text-[#6b7280]">
+                <span>Reserva online</span>
+                <span>{formatUYU(serviceFee)}</span>
+              </div>
+              <div className="mt-2 flex justify-between font-bold text-[#111827]">
+                <span>Total de referencia</span>
+                <span className="text-[#10b981]">{formatUYU(totalPrice)}</span>
+              </div>
+              <p className="mt-3 text-xs text-[#6b7280]">
+                Pagas {formatUYU(serviceFee)} ahora para confirmar la reserva. El saldo de{" "}
+                {formatUYU(basePrice)} se paga al momento de realizar el servicio.
+              </p>
+            </>
+          )}
         </div>
       </div>
       {requiresBookingDisclaimer(service) && wizardState.disclaimerAccepted && (
@@ -1135,8 +1231,17 @@ function StepConfirm({
         </div>
       )}
       <p className="rounded-2xl border border-[#e5e7eb] bg-white px-4 py-3 text-sm leading-6 text-[#6b7280]">
-        Al confirmar, se creara la reserva con estado <strong>pendiente de pago</strong>. A
-        continuacion recibiras el link para pagar solo la reserva online.
+        {fullPayment ? (
+          <>
+            Al confirmar, se creará la reserva con estado <strong>pendiente de pago</strong>. A
+            continuación recibirás el link para pagar el total online ({formatUYU(totalPrice)}).
+          </>
+        ) : (
+          <>
+            Al confirmar, se creara la reserva con estado <strong>pendiente de pago</strong>. A
+            continuacion recibiras el link para pagar solo la reserva online.
+          </>
+        )}
       </p>
     </div>
   )
@@ -1197,6 +1302,7 @@ function SelectionSummary({
       : null
   const bookingFeeAmount = model?.bookingFeeAmount ?? serviceFeeAmount
   const pricing = bookingPrice !== null ? calculatePricing(bookingPrice, bookingFeeAmount) : null
+  const fullPayment = isInspectionServiceId(service?.id)
   const scheduledInstant = parseUruguayBookingTime(state.scheduledDate)
   const scheduled = Number.isFinite(scheduledInstant.getTime())
     ? new Intl.DateTimeFormat("es-UY", {
@@ -1255,12 +1361,16 @@ function SelectionSummary({
       </div>
 
       <div className="mt-4 rounded-2xl border border-[#34d399]/25 bg-[#10b981]/10 p-4">
-        <p className="text-xs font-semibold text-[#a7f3d0]">Reserva online</p>
+        <p className="text-xs font-semibold text-[#a7f3d0]">
+          {fullPayment ? "Pago total online" : "Reserva online"}
+        </p>
         <p className="mt-1 text-2xl font-black text-white">
           {pricing ? formatUYU(pricing.serviceFee) : formatUYU(bookingFeeAmount)}
         </p>
         <p className="mt-2 text-xs leading-5 text-white/55">
-          Pagás solo la seña para confirmar. El resto se coordina directo con el técnico.
+          {fullPayment
+            ? "Pagás el total al reservar. La inspección no tiene saldo pendiente con el técnico."
+            : "Pagás solo la seña para confirmar. El resto se coordina directo con el técnico."}
         </p>
       </div>
     </aside>
@@ -1278,17 +1388,31 @@ export function BookingWizard({ brands, models, services, technicians, serviceFe
     return (current >= 1 && current <= 5 ? current : 1) as Step
   })
 
-  const [state, setState] = useState<WizardState>({
-    scooterModelId: searchParams.get("model") ?? "",
-    serviceId: searchParams.get("service") ?? "",
-    technicianId: searchParams.get("technician") ?? "",
-    scheduledDate: searchParams.get("date") ?? "",
-    notes: searchParams.get("notes") ?? "",
-    disclaimerAccepted: false,
-    disclaimerAcceptedAt: null,
-    guestName: "",
-    guestEmail: "",
-    guestPhone: "",
+  const [state, setState] = useState<WizardState>(() => {
+    const modelParam = searchParams.get("model") ?? ""
+    const serviceParam = searchParams.get("service") ?? ""
+    const scooterModelId =
+      !modelParam && isInspectionServiceId(serviceParam) ? UNLISTED_MODEL_ID : modelParam
+    let serviceId =
+      serviceParam || (isUnlistedModelId(scooterModelId) ? INSPECTION_SERVICE_ID : "")
+    if (isUnlistedModelId(scooterModelId)) {
+      serviceId = INSPECTION_SERVICE_ID
+    } else if (isInspectionServiceId(serviceId)) {
+      serviceId = ""
+    }
+
+    return {
+      scooterModelId,
+      serviceId,
+      technicianId: searchParams.get("technician") ?? "",
+      scheduledDate: searchParams.get("date") ?? "",
+      notes: searchParams.get("notes") ?? "",
+      disclaimerAccepted: false,
+      disclaimerAcceptedAt: null,
+      guestName: "",
+      guestEmail: "",
+      guestPhone: "",
+    }
   })
 
   const [showDisclaimer, setShowDisclaimer] = useState(false)
@@ -1296,8 +1420,20 @@ export function BookingWizard({ brands, models, services, technicians, serviceFe
   const [error, setError] = useState<string | null>(null)
   const hasTrackedBookingStart = useRef(false)
 
-  const model = models.find((item) => item.id === state.scooterModelId)
-  const service = services.find((item) => item.id === state.serviceId)
+  // The inspection service and "Modelo no listado" are platform-managed virtual
+  // records, so they are merged into the catalog only inside the booking flow.
+  const bookingServices = useMemo(
+    () =>
+      services.some((item) => item.id === INSPECTION_SERVICE_ID)
+        ? services
+        : [...services, INSPECTION_SERVICE],
+    [services]
+  )
+
+  const model =
+    models.find((item) => item.id === state.scooterModelId) ??
+    (isUnlistedModelId(state.scooterModelId) ? UNLISTED_SCOOTER_MODEL : undefined)
+  const service = bookingServices.find((item) => item.id === state.serviceId)
   const technician = technicians.find((item) => item.id === state.technicianId)
   const selectedServiceAvailable = useMemo(() => {
     if (!service) return false
@@ -1470,6 +1606,15 @@ export function BookingWizard({ brands, models, services, technicians, serviceFe
     update({ scooterModelId: id, serviceId: "", technicianId: "", scheduledDate: "" })
   }
 
+  function handleSelectUnlisted() {
+    update({
+      scooterModelId: UNLISTED_MODEL_ID,
+      serviceId: INSPECTION_SERVICE_ID,
+      technicianId: "",
+      scheduledDate: "",
+    })
+  }
+
   function handleSelectService(id: string) {
     update({ serviceId: id, technicianId: "", disclaimerAccepted: false })
   }
@@ -1502,11 +1647,12 @@ export function BookingWizard({ brands, models, services, technicians, serviceFe
                 models={models}
                 selected={state.scooterModelId}
                 onSelect={handleSelectModel}
+                onSelectUnlisted={handleSelectUnlisted}
               />
             )}
             {step === 2 && (
               <StepService
-                services={services}
+                services={bookingServices}
                 technicians={technicians}
                 model={model}
                 selected={state.serviceId}
@@ -1527,6 +1673,7 @@ export function BookingWizard({ brands, models, services, technicians, serviceFe
                 technician={technician}
                 scheduledDate={state.scheduledDate}
                 notes={state.notes}
+                isUnlistedModel={isUnlistedModelId(state.scooterModelId)}
                 onDateChange={(v) => update({ scheduledDate: v })}
                 onNotesChange={(v) => update({ notes: v })}
               />
@@ -1562,11 +1709,14 @@ export function BookingWizard({ brands, models, services, technicians, serviceFe
               if (pricing === null) return null
               const bookingFeeAmount = model.bookingFeeAmount ?? serviceFeeAmount
               const { serviceFee } = calculatePricing(pricing, bookingFeeAmount)
+              const fullPayment = isInspectionServiceId(service.id)
 
               return (
                 <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#bbf7d0] bg-[#d1fae5] px-4 py-3">
                   <span className="text-sm font-medium text-[#065f46]">
-                    Reserva online ({formatUYU(bookingFeeAmount)})
+                    {fullPayment
+                      ? "Pago total online"
+                      : `Reserva online (${formatUYU(bookingFeeAmount)})`}
                   </span>
                   <span className="text-base font-black text-[#10b981]">{formatUYU(serviceFee)}</span>
                 </div>

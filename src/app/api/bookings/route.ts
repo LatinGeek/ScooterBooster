@@ -20,6 +20,13 @@ import {
   isTechnicianCompatibleForBooking,
 } from "@/lib/technician-matrix"
 import { ValidationError, AuthError, NotFoundError } from "@/lib/errors"
+import {
+  getInspectionPricing,
+  INSPECTION_SERVICE,
+  isInspectionServiceId,
+  isUnlistedModelId,
+  UNLISTED_SCOOTER_MODEL,
+} from "@/lib/inspection-service"
 import logger from "@/lib/logger"
 import { enforceRateLimit, getRequestIp } from "@/lib/ratelimit"
 import { assertTrustedOrigin } from "@/lib/security"
@@ -61,6 +68,17 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
   if (!hasBookingNotice(new Date(scheduledDate))) {
     throw new ValidationError(BOOKING_NOTICE_MESSAGE)
   }
+
+  const isInspection = isInspectionServiceId(serviceId)
+  const isUnlistedModel = isUnlistedModelId(scooterModelId)
+  if (isUnlistedModel !== isInspection) {
+    throw new ValidationError(
+      isUnlistedModel
+        ? "Para un modelo no listado solo está disponible el servicio de inspección y presupuesto"
+        : "El servicio de inspección y presupuesto solo está disponible para 'Modelo no listado'"
+    )
+  }
+
   await enforceRateLimit(session ? "bookingUser" : "bookingGuest", session?.uid ?? getRequestIp(req))
   const guestAccessToken = guest ? crypto.randomBytes(32).toString("base64url") : null
   const guestAccessTokenHash = guestAccessToken
@@ -74,14 +92,17 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
     throw new NotFoundError("Técnico no disponible")
   }
 
-  // Verify service exists and is active
-  const service = await getServiceById(serviceId)
+  // Verify service exists and is active. The inspection service is platform-managed
+  // (virtual, not stored in Firestore) so it resolves to its built-in record.
+  const service = isInspection ? INSPECTION_SERVICE : await getServiceById(serviceId)
   if (!service || !service.isActive) {
     throw new NotFoundError("Servicio no encontrado")
   }
 
-  // Verify scooter model exists
-  const scooterModel = await getModelById(scooterModelId)
+  // Verify scooter model exists. "Modelo no listado" is a virtual model.
+  const scooterModel = isUnlistedModel
+    ? UNLISTED_SCOOTER_MODEL
+    : await getModelById(scooterModelId)
   if (!scooterModel || !scooterModel.isActive) {
     throw new NotFoundError("Modelo de scooter no encontrado")
   }
@@ -103,14 +124,23 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
     throw new ValidationError("Debe aceptar el aviso legal para continuar con este servicio")
   }
 
-  // Get base price from technician pricing
-  const basePrice = getTechnicianBookingPrice(technician, serviceId, scooterModelId)
-  if (basePrice === null) {
-    throw new ValidationError("El servicio no está disponible para este modelo")
+  let basePrice: number
+  let serviceFee: number
+  let totalPrice: number
+  if (isInspection) {
+    // Inspection is paid 100% online at booking time: no balance for the technician.
+    ;({ basePrice, serviceFee, totalPrice } = getInspectionPricing())
+  } else {
+    // Get base price from technician pricing
+    const technicianPrice = getTechnicianBookingPrice(technician, serviceId, scooterModelId)
+    if (technicianPrice === null) {
+      throw new ValidationError("El servicio no está disponible para este modelo")
+    }
+    basePrice = technicianPrice
+    const platformSettings = await getPlatformSettings()
+    const bookingFeeAmount = scooterModel.bookingFeeAmount ?? platformSettings.serviceFeeAmount
+    ;({ serviceFee, totalPrice } = calculatePricing(basePrice, bookingFeeAmount))
   }
-  const platformSettings = await getPlatformSettings()
-  const bookingFeeAmount = scooterModel.bookingFeeAmount ?? platformSettings.serviceFeeAmount
-  const { serviceFee, totalPrice } = calculatePricing(basePrice, bookingFeeAmount)
 
   logger.info({ userId: bookingUserId, technicianId, serviceId, scheduledDate, isGuest: !!guest }, "Creating booking")
 
@@ -177,7 +207,7 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
 
     await Promise.allSettled([
       ...(session
-        ? [notify({ type: "bookingCreated" as const, userId: session.uid, bookingId: booking.id, serviceName: service.name, serviceFee: booking.serviceFee })]
+        ? [notify({ type: "bookingCreated" as const, userId: session.uid, bookingId: booking.id, serviceName: service.name, serviceFee: booking.serviceFee, fullPayment: isInspection })]
         : []),
       addAuditLogEntry({
         action: "booking_created",
@@ -222,6 +252,7 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
               }),
               serviceFee: formatPrice(booking.serviceFee),
               technicianPrice: formatPrice(booking.basePrice),
+              fullPayment: isInspection,
             }),
           ]
         : []),
