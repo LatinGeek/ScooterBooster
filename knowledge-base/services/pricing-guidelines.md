@@ -25,7 +25,7 @@
 ### Inspection exception (unlisted models)
 
 - The **Inspección y Presupuesto** service has a fixed **$350 UYU platform fee** set by the platform, paid online at booking time.
-- Technicians can enable/disable the service and set their own **markup** on top of the $350 (default **$0**). The markup is stored as the technician price in `pricingMatrix.inspection["modelo-no-listado"].price`.
+- Inspection is **enabled by default** for every active technician with a **$0** markup. Technicians can disable the service and set their own **markup** on top of the $350; the markup is stored in `pricingMatrix.inspection["modelo-no-listado"].price` (`isAvailable: false` opts out).
 - In booking data: `serviceFee = 350`, `basePrice = markup`, `totalPrice = 350 + markup`. The markup is paid directly to the technician, like any other service's base price.
 - The service is only offered through the **"Modelo no listado"** option in the booking wizard; it is not stored in the `services` collection.
 

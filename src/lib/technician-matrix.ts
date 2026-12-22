@@ -1,8 +1,11 @@
 import {
+  DEFAULT_INSPECTION_MARKUP,
   getInspectionTotalPrice,
+  INSPECTION_SERVICE_ID,
   isInspectionBooking,
   isInspectionServiceId,
   isUnlistedModelId,
+  UNLISTED_MODEL_ID,
 } from "@/lib/inspection-service"
 import type { ServicePricing, Technician, TechnicianModelPricing } from "@/types"
 
@@ -67,6 +70,34 @@ export function getPriceForBooking(
   return typeof entry.price === "number" && Number.isFinite(entry.price) ? entry.price : null
 }
 
+/**
+ * Inspection availability and markup. Technicians offer inspection by default
+ * (markup $0); an explicit `isAvailable: false` entry in the matrix opts them out.
+ */
+export function getTechnicianInspectionPricing(
+  technician: Pick<Technician, "pricing"> & Partial<Pick<Technician, "pricingMatrix">>
+): { isAvailable: boolean; markup: number } {
+  const entry = technician.pricingMatrix?.[INSPECTION_SERVICE_ID]?.[UNLISTED_MODEL_ID]
+  if (entry) {
+    return {
+      isAvailable: entry.isAvailable === true,
+      markup:
+        typeof entry.price === "number" && Number.isFinite(entry.price)
+          ? Math.max(0, entry.price)
+          : DEFAULT_INSPECTION_MARKUP,
+    }
+  }
+
+  const legacyMarkup = technician.pricing?.[INSPECTION_SERVICE_ID]?.basePrice
+  return {
+    isAvailable: true,
+    markup:
+      typeof legacyMarkup === "number" && Number.isFinite(legacyMarkup)
+        ? Math.max(0, legacyMarkup)
+        : DEFAULT_INSPECTION_MARKUP,
+  }
+}
+
 export function isTechnicianCompatible(
   matrix: Technician["pricingMatrix"],
   serviceId: string,
@@ -80,6 +111,11 @@ export function getTechnicianBookingPrice(
   serviceId: string,
   modelId: string
 ): number | null {
+  if (isInspectionBooking(serviceId, modelId)) {
+    const inspection = getTechnicianInspectionPricing(technician)
+    return inspection.isAvailable ? inspection.markup : null
+  }
+
   if (hasTechnicianMatrix(technician.pricingMatrix)) {
     return getPriceForBooking(technician.pricingMatrix, serviceId, modelId)
   }
@@ -101,6 +137,14 @@ export function getTechnicianStartingPrice(
 
   const toDisplayPrice = (id: string, price: number) =>
     isInspectionServiceId(id) ? getInspectionTotalPrice(price) : price
+  const inspection = getTechnicianInspectionPricing(technician)
+  const inspectionDefaultPrice = inspection.isAvailable
+    ? getInspectionTotalPrice(inspection.markup)
+    : null
+
+  if (serviceId && isInspectionServiceId(serviceId)) {
+    return inspectionDefaultPrice
+  }
 
   if (hasTechnicianMatrix(technician.pricingMatrix)) {
     if (serviceId) {
@@ -115,6 +159,12 @@ export function getTechnicianStartingPrice(
         .filter((entry) => entry.isAvailable && entry.price >= 0)
         .map((entry) => toDisplayPrice(id, entry.price))
     )
+    if (
+      inspectionDefaultPrice !== null &&
+      !technician.pricingMatrix[INSPECTION_SERVICE_ID]?.[UNLISTED_MODEL_ID]
+    ) {
+      allPrices.push(inspectionDefaultPrice)
+    }
     return allPrices.length > 0 ? Math.min(...allPrices) : null
   }
 
@@ -133,23 +183,29 @@ export function getTechnicianStartingPrice(
         : null
     })
     .filter((price): price is number => typeof price === "number" && Number.isFinite(price))
+  if (inspectionDefaultPrice !== null && !(INSPECTION_SERVICE_ID in technician.pricing)) {
+    prices.push(inspectionDefaultPrice)
+  }
 
   return prices.length > 0 ? Math.min(...prices) : null
 }
 
 /** Public price shown for a service in the technician's catalog/profile. */
 export function getTechnicianServiceDisplayPrice(
-  technician: Pick<Technician, "pricing">,
+  technician: Pick<Technician, "pricing"> & Partial<Pick<Technician, "pricingMatrix">>,
   serviceId: string
 ): number | null {
+  if (isInspectionServiceId(serviceId)) {
+    const inspection = getTechnicianInspectionPricing(technician)
+    return inspection.isAvailable ? getInspectionTotalPrice(inspection.markup) : null
+  }
+
   const pricing = technician.pricing[serviceId]
   if (typeof pricing?.basePrice !== "number" || !Number.isFinite(pricing.basePrice)) {
     return null
   }
 
-  return isInspectionServiceId(serviceId)
-    ? getInspectionTotalPrice(pricing.basePrice)
-    : pricing.basePrice
+  return pricing.basePrice
 }
 
 export function isTechnicianCompatibleForBooking(
@@ -161,11 +217,9 @@ export function isTechnicianCompatibleForBooking(
   if (isInspectionServiceId(serviceId) || isUnlistedModelId(modelId)) {
     if (!isInspectionBooking(serviceId, modelId)) return false
 
-    if (hasTechnicianMatrix(technician.pricingMatrix)) {
-      return isTechnicianCompatible(technician.pricingMatrix, serviceId, modelId)
-    }
-
-    return technician.services.includes(serviceId)
+    const inspectionEntry =
+      technician.pricingMatrix?.[INSPECTION_SERVICE_ID]?.[UNLISTED_MODEL_ID]
+    return inspectionEntry ? inspectionEntry.isAvailable === true : true
   }
 
   if (hasTechnicianMatrix(technician.pricingMatrix)) {

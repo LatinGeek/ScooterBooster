@@ -128,11 +128,24 @@ describe("technician-matrix", () => {
     ).toBe(false)
   })
 
-  it("requires the technician to enable inspection and uses its markup as base price", () => {
+  it("enables inspection by default with a $0 markup and lets technicians opt out", () => {
+    const defaultTechnician = {
+      pricingMatrix: {
+        maintenance: {
+          "xiaomi-mi5-gen3": { price: 500, currency: "UYU" as const, isAvailable: true },
+        },
+      },
+      pricing: { maintenance: { basePrice: 500, currency: "UYU" as const } },
+      services: ["maintenance"],
+      supportedBrands: ["xiaomi"],
+    }
     const disabledTechnician = {
       pricingMatrix: {
         maintenance: {
           "xiaomi-mi5-gen3": { price: 500, currency: "UYU" as const, isAvailable: true },
+        },
+        inspection: {
+          "modelo-no-listado": { price: 0, currency: "UYU" as const, isAvailable: false },
         },
       },
       pricing: { maintenance: { basePrice: 500, currency: "UYU" as const } },
@@ -150,6 +163,12 @@ describe("technician-matrix", () => {
       supportedBrands: [],
     }
 
+    expect(
+      isTechnicianCompatibleForBooking(defaultTechnician, "inspection", "modelo-no-listado")
+    ).toBe(true)
+    expect(getTechnicianBookingPrice(defaultTechnician, "inspection", "modelo-no-listado")).toBe(0)
+    expect(getTechnicianStartingPrice(defaultTechnician)).toBe(350)
+    expect(getTechnicianServiceDisplayPrice(defaultTechnician, "inspection")).toBe(350)
     expect(
       isTechnicianCompatibleForBooking(disabledTechnician, "inspection", "modelo-no-listado")
     ).toBe(false)
@@ -181,10 +200,10 @@ describe("technician-matrix", () => {
     expect(getTechnicianServiceDisplayPrice(enabledTechnician, "inspection")).toBe(500)
   })
 
-  it("supports legacy technicians that explicitly enable inspection", () => {
+  it("supports legacy technicians with their inspection markup", () => {
     const legacyTechnician = {
       pricingMatrix: undefined,
-      pricing: { inspection: { basePrice: 0, currency: "UYU" as const } },
+      pricing: { inspection: { basePrice: 50, currency: "UYU" as const } },
       services: ["inspection"],
       supportedBrands: [],
     }
@@ -192,6 +211,7 @@ describe("technician-matrix", () => {
     expect(
       isTechnicianCompatibleForBooking(legacyTechnician, "inspection", "modelo-no-listado")
     ).toBe(true)
-    expect(getTechnicianBookingPrice(legacyTechnician, "inspection", "modelo-no-listado")).toBe(0)
+    expect(getTechnicianBookingPrice(legacyTechnician, "inspection", "modelo-no-listado")).toBe(50)
+    expect(getTechnicianServiceDisplayPrice(legacyTechnician, "inspection")).toBe(400)
   })
 })

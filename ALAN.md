@@ -33,7 +33,7 @@ We are currently in **active build phase**. Alan executes autonomously following
 2. **Firmware Updates** — Flash latest or custom firmware
 3. **Cruise Control** — Add or configure cruise control functionality
 4. **Maintenance** — General maintenance, tire changes, brake adjustments, battery diagnostics
-5. **Inspection & Custom Quote** — For unlisted models ("Modelo no listado"): $350 UYU platform fee paid online at booking, plus an optional technician markup (default $0, paid directly to the technician). Technicians enable/disable the service and set their markup from "Servicios y precios".
+5. **Inspection & Custom Quote** — For unlisted models ("Modelo no listado"): $350 UYU platform fee paid online at booking, plus an optional technician markup (default $0, paid directly to the technician). Inspection is enabled by default for active technicians; they can disable it or set their markup from "Servicios y precios".
 
 ### Monetization
 

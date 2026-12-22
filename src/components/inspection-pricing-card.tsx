@@ -26,7 +26,7 @@ function formatPrice(amount: number) {
 
 export function InspectionPricingCard({ matrix, onChange }: Props) {
   const entry = matrix?.[INSPECTION_SERVICE_ID]?.[UNLISTED_MODEL_ID]
-  const isEnabled = entry?.isAvailable === true
+  const isEnabled = entry ? entry.isAvailable === true : true
   const markup =
     typeof entry?.price === "number" && Number.isFinite(entry.price)
       ? Math.max(0, entry.price)

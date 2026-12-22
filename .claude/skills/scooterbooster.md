@@ -212,7 +212,7 @@ export async function POST(request: NextRequest) {
 ### Virtual inspection booking (unlisted models)
 
 - `scooterModelId: "modelo-no-listado"` and `serviceId: "inspection"` are reserved virtual IDs defined in `src/lib/inspection-service.ts`. They are **not** Firestore documents; `getModelById` / `getServiceById` return built-in records for them.
-- Always used together (booking API rejects mixed pairs). Availability and markup are stored in the regular pricing matrix under `inspection -> modelo-no-listado`: `isAvailable` is the technician's opt-in toggle and `price` is their markup (default $0). Only technicians with that entry enabled are compatible.
+- Always used together (booking API rejects mixed pairs). Inspection is **enabled by default** with a $0 markup; an explicit `isAvailable: false` under `pricingMatrix.inspection["modelo-no-listado"]` opts the technician out, and `price` is their markup. Missing entry = enabled at $0; use `getTechnicianInspectionPricing` / `docToTechnician` defaults instead of assuming an entry exists.
 - Booking stores `basePrice = markup`, `serviceFee: 350`, `totalPrice: 350 + markup`; MercadoPago charges only the $350 platform fee and the markup is paid directly to the technician. Use `isInspectionBooking`, `isInspectionServiceId`, `isUnlistedModelId`, `isInspectionServiceBooking` and `getInspectionTotalPrice` instead of comparing raw strings or adding $350 by hand.
 - Public prices for inspection must go through `getTechnicianServiceDisplayPrice` / `getTechnicianStartingPrice`: `technician.pricing.inspection.basePrice` is only the markup, so displaying it raw shows `$0`.
 - If you add a service category, update the `ServiceCategory` union in `src/types/index.ts` plus every category label/icon map.

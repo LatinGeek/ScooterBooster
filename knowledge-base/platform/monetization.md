@@ -83,8 +83,8 @@ We use MercadoPago's **Payment Link (Preference)** API to generate one-time paym
 
 Bookings for **"Modelo no listado"** use the **Inspección y Presupuesto** service
 with a fixed **$350 UYU platform fee** charged online at booking time. Technicians
-opt in/out of the service and may add their own **markup** (default **$0**), which
-is paid directly to them like the base price of other services.
+offer it by default with a **$0 markup**; they can opt out or raise their markup,
+which is paid directly to them like the base price of other services.
 In booking data: `serviceFee = 350`, `basePrice = markup`,
 `totalPrice = 350 + markup`. With a $0 markup the total is $350.
 

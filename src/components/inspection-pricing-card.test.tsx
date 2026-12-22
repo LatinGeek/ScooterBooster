@@ -12,8 +12,37 @@ function renderCard(matrix: Technician["pricingMatrix"]) {
 }
 
 describe("InspectionPricingCard", () => {
-  it("starts disabled with a $0 default markup", () => {
+  it("starts enabled with a $0 default markup", () => {
     const { onChange } = renderCard(undefined)
+
+    const toggle = screen.getByRole("checkbox", { name: /Ofrezco este servicio/i })
+    expect((toggle as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByLabelText("Mark-up (UYU)") as HTMLInputElement).value).toBe("0")
+    expect(screen.getAllByText(/350/).length).toBeGreaterThan(0)
+
+    fireEvent.click(toggle)
+
+    expect(onChange).toHaveBeenCalledWith({
+      inspection: {
+        "modelo-no-listado": {
+          price: 0,
+          currency: "UYU",
+          isAvailable: false,
+        },
+      },
+    })
+  })
+
+  it("respects an explicit opt-out", () => {
+    const { onChange } = renderCard({
+      inspection: {
+        "modelo-no-listado": {
+          price: 0,
+          currency: "UYU",
+          isAvailable: false,
+        },
+      },
+    })
 
     const toggle = screen.getByRole("checkbox", { name: /Ofrezco este servicio/i })
     expect((toggle as HTMLInputElement).checked).toBe(false)
@@ -21,7 +50,6 @@ describe("InspectionPricingCard", () => {
     expect(screen.getByText(/mark-up por defecto es/i)).toBeTruthy()
 
     fireEvent.click(toggle)
-
     expect(onChange).toHaveBeenCalledWith({
       inspection: {
         "modelo-no-listado": {

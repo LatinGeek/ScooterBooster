@@ -77,11 +77,13 @@ interface TechnicianDoc {
 
 > `pricingMatrix` is the primary source of truth. `services`, `supportedBrands`, and `pricing` are maintained as derived summary fields for query compatibility and backwards compatibility with older read paths.
 >
-> **Inspection entry:** technicians opt in/out of the unlisted-model inspection through
+> **Inspection entry:** inspection is enabled by default (markup `0`) for every
+> approved active technician. The optional override lives at
 > `pricingMatrix.inspection["modelo-no-listado"]` (`isAvailable` = toggle,
-> `price` = technician markup, default `0`). Only technicians with that entry enabled
-> are offered for the inspection; `services` then includes `"inspection"` and
-> `pricing.inspection.basePrice` equals the markup.
+> `price` = technician markup). An explicit `isAvailable: false` opts the technician
+> out; a missing entry means enabled with $0 markup. `docToTechnician()` normalizes the
+> read model so `services` includes `"inspection"` and `pricing.inspection.basePrice`
+> equals the markup unless the technician opted out.
 
 ### Collection: `scooterBrands`
 

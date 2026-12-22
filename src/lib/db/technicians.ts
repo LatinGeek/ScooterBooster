@@ -7,9 +7,18 @@ import { adminDb } from "@/lib/firebase-admin"
 import { getBrandById } from "@/lib/db/brands"
 import { getAllModels } from "@/lib/db/models"
 import { getServicesByIds } from "@/lib/db/services"
+import {
+  DEFAULT_INSPECTION_MARKUP,
+  INSPECTION_SERVICE_ID,
+  UNLISTED_MODEL_ID,
+} from "@/lib/inspection-service"
 import { slugify } from "@/lib/slugs"
 import { getCoordinatesForLocation } from "@/lib/uruguay-locations"
-import { deriveLegacyFieldsFromMatrix, normalizeMatrixInput } from "@/lib/technician-matrix"
+import {
+  deriveLegacyFieldsFromMatrix,
+  getTechnicianInspectionPricing,
+  normalizeMatrixInput,
+} from "@/lib/technician-matrix"
 import type { Technician } from "@/types"
 
 const COLLECTION = "technicians"
@@ -46,6 +55,43 @@ function docToTechnician(id: string, data: FirebaseFirestore.DocumentData): Tech
   const applicationStatus =
     (data["applicationStatus"] as Technician["applicationStatus"] | undefined) ??
     (Boolean(data["isApproved"]) ? "approved" : Boolean(data["isActive"]) ? "pending" : "rejected")
+  const pricingMatrix = normalizeMatrixInput(
+    (data["pricingMatrix"] as Technician["pricingMatrix"]) ?? undefined
+  )
+
+  // Inspection is enabled by default with a $0 markup. Existing matrix-based
+  // technicians get the default matrix cell so every public/booking surface sees
+  // the same state; an explicit isAvailable: false entry is respected as opt-out.
+  if (
+    Object.keys(pricingMatrix).length > 0 &&
+    !pricingMatrix[INSPECTION_SERVICE_ID]?.[UNLISTED_MODEL_ID]
+  ) {
+    pricingMatrix[INSPECTION_SERVICE_ID] = {
+      ...(pricingMatrix[INSPECTION_SERVICE_ID] ?? {}),
+      [UNLISTED_MODEL_ID]: {
+        price: DEFAULT_INSPECTION_MARKUP,
+        currency: "UYU",
+        isAvailable: true,
+      },
+    }
+  }
+
+  let services = [...((data["services"] as string[] | undefined) ?? [])]
+  let pricing: Technician["pricing"] = {
+    ...((data["pricing"] as Technician["pricing"] | undefined) ?? {}),
+  }
+  const inspection = getTechnicianInspectionPricing({ pricingMatrix, pricing })
+  if (inspection.isAvailable) {
+    if (!services.includes(INSPECTION_SERVICE_ID)) {
+      services.push(INSPECTION_SERVICE_ID)
+    }
+    pricing[INSPECTION_SERVICE_ID] = { basePrice: inspection.markup, currency: "UYU" }
+  } else {
+    services = services.filter((serviceId) => serviceId !== INSPECTION_SERVICE_ID)
+    const nextPricing = { ...pricing }
+    delete nextPricing[INSPECTION_SERVICE_ID]
+    pricing = nextPricing
+  }
 
   return {
     id,
@@ -67,13 +113,11 @@ function docToTechnician(id: string, data: FirebaseFirestore.DocumentData): Tech
             lng: data["coordinates"].lng as number,
           }
         : null,
-    pricingMatrix: normalizeMatrixInput(
-      (data["pricingMatrix"] as Technician["pricingMatrix"]) ?? undefined
-    ),
-    services: (data["services"] as string[]) ?? [],
+    pricingMatrix,
+    services,
     supportedBrands: (data["supportedBrands"] as string[]) ?? [],
     availability: (data["availability"] as Technician["availability"]) ?? {},
-    pricing: (data["pricing"] as Technician["pricing"]) ?? {},
+    pricing,
     rating: (data["rating"] as number) ?? 0,
     reviewCount: (data["reviewCount"] as number) ?? 0,
     isApproved: Boolean(data["isApproved"]),

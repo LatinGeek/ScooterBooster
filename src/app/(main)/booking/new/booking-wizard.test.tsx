@@ -213,7 +213,7 @@ describe("BookingWizard — Modelo no listado", () => {
     expect(mocks.push).toHaveBeenCalledWith("/booking/booking-1")
   })
 
-  it("disables the unlisted option when no technician offers inspection", () => {
+  it("disables the unlisted option when every technician opted out of inspection", () => {
     const technicianWithoutInspection: Technician = {
       ...technician,
       services: ["maintenance"],
@@ -221,6 +221,9 @@ describe("BookingWizard — Modelo no listado", () => {
       pricingMatrix: {
         maintenance: {
           "xiaomi-1s": { price: 1000, currency: "UYU", isAvailable: true },
+        },
+        inspection: {
+          "modelo-no-listado": { price: 0, currency: "UYU", isAvailable: false },
         },
       },
     }

@@ -77,7 +77,7 @@
   - Evaluation of the equipment's mechanical/electrical condition
   - Assessment of the points requested by the customer
   - Personalized quote with recommended work and parts
-- **Technician assignment:** Technicians opt in/out from **Servicios y precios**: availability and markup are stored in `pricingMatrix.inspection["modelo-no-listado"]` (`isAvailable` = toggle, `price` = markup, default `0`). Only technicians with that entry enabled are offered in the booking wizard.
+- **Technician assignment:** Inspection is offered by default by every approved active technician with a $0 markup. They can opt out or set a markup from **Servicios y precios**: availability and markup are stored in `pricingMatrix.inspection["modelo-no-listado"]` (`isAvailable` = toggle, `price` = markup, default `0`). Technicians explicitly disabled are excluded from the booking wizard.
 
 ## Service Display Format (UI)
 
